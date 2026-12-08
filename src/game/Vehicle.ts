@@ -154,9 +154,10 @@ export class Vehicle {
     }
 
     // World bounds
-    const LIMIT = 240;
-    this.position.x = THREE.MathUtils.clamp(this.position.x, -LIMIT, LIMIT);
-    this.position.z = THREE.MathUtils.clamp(this.position.z, -LIMIT, LIMIT);
+    // Keep the prototype route open for a long drive instead of trapping the RV
+    // inside the old circular-world bounds. A later streaming system can extend this.
+    this.position.x = THREE.MathUtils.clamp(this.position.x, -260, 260);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, -120, 2100);
   }
 
   private reportImpact(strength: number) {
