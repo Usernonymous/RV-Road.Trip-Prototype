@@ -42,6 +42,7 @@ export class Game {
     this.cameraRig = new CameraRig(this.camera);
 
     this.world.scene.add(this.rv.root);
+    this.vehicle.terrainHeight = (x, z) => this.world.terrain.heightAt(x, z);
     this.placeAtStart();
     this.rv.root.position.copy(this.vehicle.position);
     this.rv.root.rotation.y = this.vehicle.heading;
@@ -141,7 +142,8 @@ export class Game {
   private renderFrame(dt: number) {
     const v = this.vehicle;
     this.rv.root.position.copy(v.position);
-    this.rv.root.rotation.y = v.heading;
+    this.rv.root.rotation.order = 'YXZ';
+    this.rv.root.rotation.set(v.pitch, v.heading, v.roll);
     this.rv.root.updateMatrixWorld(true);
     this.rv.animate(Math.abs(v.velocity.length()), v.steerAngle, dt);
     // keep the shadow camera around the RV instead of the world origin
@@ -159,8 +161,6 @@ export class Game {
         gear: signed < -0.3 ? 'R' : signed > 0.3 ? 'D' : 'P',
         firstPerson: this.cameraRig.mode === 'first',
       });
-    }
-
-    this.renderer.render(this.world.scene, this.camera);
+    }    this.renderer.render(this.world.scene, this.camera);
   }
 }

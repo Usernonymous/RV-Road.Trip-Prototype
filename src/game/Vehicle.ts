@@ -39,8 +39,11 @@ export class Vehicle {
   heading = 0; // yaw, radians; forward is (sin h, 0, cos h) — the model's cab points +z
   velocity = new THREE.Vector3(); // horizontal
   steerAngle = 0;
+  pitch = 0; // from terrain slope
+  roll = 0;
   private bumpCooldown = 0;
   onImpact: ((strength: number) => void) | null = null;
+  terrainHeight: ((x: number, z: number) => number) | null = null;
 
   update(
     dt: number,
@@ -158,6 +161,27 @@ export class Vehicle {
     // inside the old circular-world bounds. A later streaming system can extend this.
     this.position.x = THREE.MathUtils.clamp(this.position.x, -260, 260);
     this.position.z = THREE.MathUtils.clamp(this.position.z, -120, 2100);
+
+    // Terrain follow: ride at the road-corridor level on pavement, sample the
+    // heightfield off road. Smoothed so bumps read as body roll, not jitter.
+    if (this.terrainHeight) {
+      const hAt = this.terrainHeight;
+      const rideY = offRoad ? hAt(this.position.x, this.position.z) : Math.max(hAt(this.position.x, this.position.z), 0);
+      this.position.y += (rideY - this.position.y) * Math.min(12 * dt, 1);
+      const sample = (dx: number, dz: number) => {
+        const wx = this.position.x + newForward.x * dx + right.x * dz;
+        const wz = this.position.z + newForward.z * dx + right.z * dz;
+        return Math.max(hAt(wx, wz), 0);
+      };
+      const front = sample(2.4, 0);
+      const back = sample(-2.4, 0);
+      const left = sample(0, 1.3);
+      const rightH = sample(0, -1.3);
+      const targetPitch = Math.atan2(back - front, 4.8);
+      const targetRoll = Math.atan2(left - rightH, 2.6);
+      this.pitch += (targetPitch - this.pitch) * Math.min(8 * dt, 1);
+      this.roll += (targetRoll - this.roll) * Math.min(8 * dt, 1);
+    }
   }
 
   private reportImpact(strength: number) {
