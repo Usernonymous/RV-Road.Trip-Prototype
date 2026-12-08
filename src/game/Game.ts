@@ -99,6 +99,9 @@ export class Game {
 
   reset() {
     this.placeAtStart();
+    this.rv.root.position.copy(this.vehicle.position);
+    this.rv.root.rotation.y = this.vehicle.heading;
+    this.rv.root.updateMatrixWorld(true);
     this.cameraRig.snap(this.rv.root);
   }
 
@@ -139,6 +142,7 @@ export class Game {
     const v = this.vehicle;
     this.rv.root.position.copy(v.position);
     this.rv.root.rotation.y = v.heading;
+    this.rv.root.updateMatrixWorld(true);
     this.rv.animate(Math.abs(v.velocity.length()), v.steerAngle, dt);
     // keep the shadow camera around the RV instead of the world origin
     this.world.sun.position.set(v.position.x + 60, 90, v.position.z + 40);
