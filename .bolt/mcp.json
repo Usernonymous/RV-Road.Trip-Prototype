@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "bloxity_io": {
+      "enabled": true
+    },
+    "github": {
+      "enabled": true
+    }
+  }
+}
