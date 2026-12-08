@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Cartoon RV assembled from primitives. The visual root is `root`
+ * Detailed prototype motorhome assembled from modular primitives. The visual root is `root`
  * (used by the cameras); the physics body is positioned separately and the
  * root follows it in Vehicle.update.
  */
@@ -38,70 +38,70 @@ export class RVModel {
     };
 
     // Main coach body
-    box(2.4, 1.9, 6.4, paint, 0, 1.55, 0);
+    box(3.05, 2.55, 9.0, paint, 0, 1.82, 0);
     // Orange skirt along the bottom
-    box(2.44, 0.45, 6.44, accent, 0, 0.78, 0);
+    box(3.1, 0.42, 9.05, accent, 0, 0.62, 0);
     // Cab
-    box(2.3, 0.95, 1.7, paint, 0, 1.05, 3.7);
+    box(2.95, 1.35, 2.15, paint, 0, 1.48, 5.35);
     // Windshield
-    const windshield = box(2.14, 0.72, 0.12, glass, 0, 1.32, 4.42);
+    const windshield = box(2.72, 1.02, 0.12, glass, 0, 1.92, 6.35);
     windshield.rotation.x = -0.13;
     // Side windows
-    box(0.1, 0.62, 1.1, glass, -1.21, 1.62, 3.35);
-    box(0.1, 0.62, 1.1, glass, 1.21, 1.62, 3.35);
+    box(0.1, 0.92, 1.25, glass, -1.54, 2.0, 5.05);
+    box(0.1, 0.92, 1.25, glass, 1.54, 2.0, 5.05);
     // Living-area windows
-    box(0.1, 0.66, 1.5, glass, -1.21, 1.95, 0.7);
-    box(0.1, 0.66, 1.5, glass, 1.21, 1.95, 0.7);
-    box(0.1, 0.66, 1.5, glass, -1.21, 1.95, -1.6);
-    box(0.1, 0.66, 1.5, glass, 1.21, 1.95, -1.6);
+    box(0.1, 0.88, 1.65, glass, -1.54, 2.18, 1.45);
+    box(0.1, 0.88, 1.65, glass, 1.54, 2.18, 1.45);
+    box(0.1, 0.88, 1.65, glass, -1.54, 2.18, -1.45);
+    box(0.1, 0.88, 1.65, glass, 1.54, 2.18, -1.45);
     // Roof cap + marker lights
-    box(2.1, 0.28, 5.4, accent, 0, 2.62, -0.3);
+    box(2.85, 0.22, 8.0, accent, 0, 3.22, -0.25);
     const markerMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe9a0, emissiveIntensity: 0.6 });
     for (const x of [-0.8, -0.4, 0.4, 0.8]) {
-      box(0.12, 0.1, 0.12, markerMat, x, 2.8, 2.35);
+      box(0.14, 0.12, 0.14, markerMat, x * 1.15, 3.36, 4.25);
     }
     // Rear ladder
-    for (const x of [-0.55, 0.55]) box(0.06, 1.8, 0.06, chrome, x, 1.7, -3.25);
-    for (const y of [0.95, 1.45, 1.95, 2.45]) box(1.16, 0.05, 0.05, chrome, 0, y, -3.25);
+    for (const x of [-0.55, 0.55]) box(0.07, 2.35, 0.07, chrome, x * 1.35, 1.95, -4.62);
+    for (const y of [0.95, 1.45, 1.95, 2.45]) box(1.5, 0.06, 0.06, chrome, 0, y * 1.15, -4.62);
 
     // Awning over the left living window
-    const awning = box(1.3, 0.06, 2.0, new THREE.MeshStandardMaterial({ color: 0x3ba7e0, roughness: 0.5 }), -1.75, 2.5, 0.7);
+    const awning = box(1.3, 0.06, 2.0, new THREE.MeshStandardMaterial({ color: 0x3ba7e0, roughness: 0.5 }), -2.05, 3.0, 1.45);
     awning.rotation.z = 0.28;
 
     // Headlights & bumpers
-    box(2.5, 0.32, 0.25, dark, 0, 0.72, 4.62);
+    box(3.12, 0.36, 0.3, dark, 0, 0.68, 6.58);
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff8dd, emissive: 0xfff2b0, emissiveIntensity: 0.9 });
-    box(0.42, 0.24, 0.1, lampMat, -0.85, 1.0, 4.6);
-    box(0.42, 0.24, 0.1, lampMat, 0.85, 1.0, 4.6);
+    box(0.48, 0.3, 0.12, lampMat, -1.05, 1.12, 6.55);
+    box(0.48, 0.3, 0.12, lampMat, 1.05, 1.12, 6.55);
     const tailMat = new THREE.MeshStandardMaterial({ color: 0xd23c3c, emissive: 0xa02020, emissiveIntensity: 0.7 });
-    box(0.4, 0.2, 0.08, tailMat, -0.85, 1.0, -3.23);
-    box(0.4, 0.2, 0.08, tailMat, 0.85, 1.0, -3.23);
+    box(0.48, 0.28, 0.1, tailMat, -1.05, 1.15, -4.58);
+    box(0.48, 0.28, 0.1, tailMat, 1.05, 1.15, -4.58);
 
     // Interior: dashboard + steering wheel (visible in first person)
-    box(2.1, 0.3, 0.7, dark, 0, 1.35, 3.75);
+    box(2.65, 0.34, 0.9, dark, 0, 1.68, 5.48);
     this.steeringWheel = new THREE.Group();
-    this.steeringWheel.position.set(0.37, 1.5, 3.55);
+    this.steeringWheel.position.set(0.48, 1.9, 5.15);
     this.steeringWheel.rotation.x = Math.PI / 2 - 0.45;
-    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.045, 10, 24), dark);
+    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 12, 28), dark);
     this.steeringWheel.add(wheelRim);
     this.root.add(this.steeringWheel);
     // simple driver seat
-    box(0.62, 0.14, 0.62, accent, 0.37, 0.98, 3.25);
-    box(0.62, 0.7, 0.14, accent, 0.37, 1.3, 2.96);
+    box(0.82, 0.18, 0.82, accent, 0.48, 1.18, 4.72);
+    box(0.82, 0.92, 0.18, accent, 0.48, 1.62, 4.48);
 
     // Wheels: front pair steers, all roll
-    const wheelGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.36, 20);
+    const wheelGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.46, 24);
     wheelGeo.rotateZ(Math.PI / 2);
-    const rimGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.38, 12);
+    const rimGeo = new THREE.CylinderGeometry(0.39, 0.39, 0.48, 16);
     rimGeo.rotateZ(Math.PI / 2);
     for (const [x, z, front] of [
-      [-1.15, 2.45, true],
-      [1.15, 2.45, true],
-      [-1.15, -2.1, false],
-      [1.15, -2.1, false],
+      [-1.48, 3.65, true],
+      [1.48, 3.65, true],
+      [-1.48, -3.05, false],
+      [1.48, -3.05, false],
     ] as const) {
       const steer = new THREE.Group();
-      steer.position.set(x, 0.52, z);
+      steer.position.set(x, 0.68, z);
       const wheel = new THREE.Mesh(wheelGeo, tire);
       wheel.castShadow = true;
       const hub = new THREE.Mesh(rimGeo, rim);
@@ -112,7 +112,7 @@ export class RVModel {
       this.wheels.push(wheel);
       if (!front) {
         const rear = new THREE.Mesh(wheelGeo, tire);
-        rear.position.set(x, 0.52, z - 1.05);
+        rear.position.set(x, 0.68, z - 1.25);
         rear.castShadow = true;
         this.root.add(rear);
         this.wheels.push(rear);

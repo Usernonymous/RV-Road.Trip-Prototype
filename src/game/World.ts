@@ -12,7 +12,7 @@ export class World {
 
   constructor() {
     this.scene.background = new THREE.Color(0x8ed4f7);
-    this.scene.fog = new THREE.Fog(0xa8ddf5, 120, 380);
+    this.scene.fog = new THREE.Fog(0xa8ddf5, 180, 650);
 
     const sun = new THREE.DirectionalLight(0xfff3d6, 2.2);
     sun.position.set(60, 90, 40);
@@ -36,37 +36,39 @@ export class World {
 
   private buildGround() {
     const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(400, 48),
+      new THREE.PlaneGeometry(1200, 2400),
       new THREE.MeshStandardMaterial({ color: 0x7cb556, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
+    ground.position.z = 900;
     ground.receiveShadow = true;
     this.scene.add(ground);
 
     // scattered grass patches for texture
     const patchMat = new THREE.MeshStandardMaterial({ color: 0x8cc463, roughness: 1 });
-    for (let i = 0; i < 60; i++) {
-      const r = 30 + Math.random() * 300;
-      const a = Math.random() * Math.PI * 2;
+    for (let i = 0; i < 180; i++) {
+      const r = 20 + Math.random() * 520;
+      const z = 40 + Math.random() * 1720;
       const patch = new THREE.Mesh(new THREE.CircleGeometry(2 + Math.random() * 5, 7), patchMat);
       patch.rotation.x = -Math.PI / 2;
-      patch.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r);
+      patch.position.set((Math.random() < 0.5 ? -1 : 1) * r, 0.02, z);
       this.scene.add(patch);
     }
   }
 
   private buildRoad(): THREE.CatmullRomCurve3 {
+    // An open, forward-moving country route. The curve is deliberately not closed:
+    // the first playable stretch is long enough to feel like a journey, not a loop.
     const pts: THREE.Vector3[] = [];
-    const N = 10;
+    const N = 46;
     for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const r = 95 + Math.sin(i * 2.3) * 45;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+      const z = i * 42;
+      const x = Math.sin(i * 0.31) * 34 + Math.sin(i * 0.11) * 18;
+      pts.push(new THREE.Vector3(x, 0, z));
     }
-    const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.6);
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.45);
 
-    // Road ribbon geometry from the curve
-    const SEGMENTS = 320;
+    const SEGMENTS = 900;
     const positions: number[] = [];
     const uvs: number[] = [];
     const up = new THREE.Vector3(0, 1, 0);
@@ -80,7 +82,7 @@ export class World {
       side.crossVectors(up, tangent).normalize().multiplyScalar(ROAD_HALF_WIDTH);
       positions.push(p.x - side.x, 0.05, p.z - side.z);
       positions.push(p.x + side.x, 0.05, p.z + side.z);
-      uvs.push(0, t * 60, 1, t * 60);
+      uvs.push(0, t * 120, 1, t * 120);
     }
     const indices: number[] = [];
     for (let i = 0; i < SEGMENTS; i++) {
@@ -92,27 +94,41 @@ export class World {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const road = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({ color: 0x4a4d55, roughness: 0.9 })
-    );
+    const road = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x393d43, roughness: 0.88 }));
     road.receiveShadow = true;
     this.scene.add(road);
 
-    // Center dashed line (slightly above the road to avoid z-fighting)
-    const dashMat = new THREE.MeshStandardMaterial({ color: 0xf3e37c, roughness: 0.8 });
-    const dashGeo = new THREE.PlaneGeometry(0.28, 2.4);
-    for (let i = 0; i < 110; i++) {
-      const t = i / 110;
+    // Use narrow 3D strips aligned to each road tangent; this avoids the
+    // diagonal/sideways dash rotation problem from the old plane-based markings.
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0xf4e7a2, roughness: 0.75 });
+    const dashGeo = new THREE.BoxGeometry(0.16, 0.035, 2.7);
+    const forward = new THREE.Vector3(0, 0, 1);
+    for (let i = 0; i < 360; i++) {
+      const t = (i + 0.5) / 360;
       curve.getPointAt(t, p);
-      curve.getTangentAt(t, tangent);
+      curve.getTangentAt(t, tangent).setY(0).normalize();
       const dash = new THREE.Mesh(dashGeo, dashMat);
-      dash.rotation.x = -Math.PI / 2;
-      dash.rotation.z = -Math.atan2(tangent.x, tangent.z);
-      dash.position.set(p.x, 0.06, p.z);
+      dash.position.set(p.x, 0.085, p.z);
+      dash.quaternion.setFromUnitVectors(forward, tangent);
       this.scene.add(dash);
     }
 
+    // Subtle road-edge lines improve readability at speed.
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd7d2bd, roughness: 0.8 });
+    for (const sideSign of [-1, 1]) {
+      const edgeGeo = new THREE.BufferGeometry();
+      const edgePositions: number[] = [];
+      for (let i = 0; i <= SEGMENTS; i++) {
+        const t = i / SEGMENTS;
+        curve.getPointAt(t, p);
+        curve.getTangentAt(t, tangent);
+        side.crossVectors(up, tangent).normalize().multiplyScalar(ROAD_HALF_WIDTH - 0.22);
+        edgePositions.push(p.x + side.x * sideSign, 0.075, p.z + side.z * sideSign);
+      }
+      edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3));
+      const edge = new THREE.Line(edgeGeo, edgeMat);
+      this.scene.add(edge);
+    }
     return curve;
   }
 
@@ -150,7 +166,7 @@ export class World {
 
     // Trees lining both sides, denser with distance from the road
     for (let i = 0; i < 90; i++) {
-      const t = (i / 90 + Math.random() * 0.008) % 1;
+      const t = Math.min(0.98, i / 90 + Math.random() * 0.008);
       const side = Math.random() < 0.5 ? -1 : 1;
       const dist = 9 + Math.random() * 55;
       const { x, z } = place(t, side, dist);
@@ -173,7 +189,7 @@ export class World {
 
     // Barns and farmhouses near the road
     const buildings: Array<[number, number, number]> = [
-      [0.07, 1, 20], [0.31, -1, 16], [0.58, 1, 26], [0.83, -1, 22],
+      [0.08, 1, 20], [0.29, -1, 16], [0.55, 1, 26], [0.82, -1, 22],
     ];
     for (const [t, side, dist] of buildings) {
       const { x, z } = place(t, side, dist);
@@ -207,7 +223,7 @@ export class World {
     const postGeo = new THREE.BoxGeometry(0.18, 1.1, 0.18);
     const railGeo = new THREE.BoxGeometry(2.2, 0.12, 0.06);
     for (let i = 0; i < 40; i++) {
-      const t = (0.4 + (i / 40) * 0.14) % 1;
+      const t = 0.35 + (i / 40) * 0.14;
       const { x, z } = place(t, -1, 7.5);
       const post = new THREE.Mesh(postGeo, fenceMat);
       post.position.set(x, 0.55, z);
@@ -222,10 +238,9 @@ export class World {
 
     // Rocks and bushes farther out
     for (let i = 0; i < 30; i++) {
-      const r = 40 + Math.random() * 220;
-      const a = Math.random() * Math.PI * 2;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
+      const r = 45 + Math.random() * 130;
+      const x = (Math.random() < 0.5 ? -1 : 1) * r;
+      const z = 40 + Math.random() * 1720;
       const rock = new THREE.Mesh(leafGeo, rockMat);
       rock.scale.set(0.5 + Math.random(), 0.35 + Math.random() * 0.4, 0.5 + Math.random());
       rock.position.set(x, 0.2, z);
