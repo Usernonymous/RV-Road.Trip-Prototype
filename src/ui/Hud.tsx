@@ -1,62 +1,66 @@
 import { forwardRef } from 'react';
-import type { CabinControls } from '@/game/Input';
+import type { DriveGear } from '@/game/Vehicle';
 
 interface HudProps {
   speedKmh: number;
-  gear: 'P' | 'D' | 'R';
+  gear: DriveGear;
   firstPerson: boolean;
+  walking: boolean;
+  nearVehicle: boolean;
+  onShiftUp: () => void;
+  onShiftDown: () => void;
+  onToggleSeat: () => void;
 }
 
 export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
-  { speedKmh, gear, firstPerson },
+  { speedKmh, gear, firstPerson, walking, nearVehicle, onShiftUp, onShiftDown, onToggleSeat },
   _ref
 ) {
   const needle = Math.min(speedKmh / 160, 1);
   const angle = -120 + needle * 240;
+  const gearNames: Record<DriveGear, string> = {
+    R: 'REVERSE', N: 'NEUTRAL', C: 'CLIMB', H: 'HANDLING', F: 'FAST',
+  };
+  const gearColor = gear === 'R' ? 'bg-amber-400 text-slate-900'
+    : gear === 'F' ? 'bg-sky-400 text-slate-950'
+    : gear === 'C' ? 'bg-emerald-400 text-slate-950'
+    : 'bg-white/20 text-white';
 
   return (
     <>
-      {/* Bottom-right per Boxity UI rules — top-left is reserved for the portal toolbar */}
       <div className="pointer-events-none absolute bottom-4 right-4 flex select-none flex-col items-center gap-2">
         <div className="relative h-32 w-32 rounded-full border-4 border-white/80 bg-slate-900/80 shadow-xl backdrop-blur">
           {Array.from({ length: 9 }, (_, i) => {
             const a = -120 + (i / 8) * 240;
-            return (
-              <div
-                key={i}
-                className="absolute left-1/2 top-1/2 h-1.5 w-0.5 origin-top bg-white/70"
-                style={{
-                  transform: `rotate(${a}deg) translateY(-46px)`,
-                  height: i % 2 === 0 ? '10px' : '6px',
-                }}
-              />
-            );
+            return <div key={i} className="absolute left-1/2 top-1/2 h-1.5 w-0.5 origin-top bg-white/70"
+              style={{ transform: `rotate(${a}deg) translateY(-46px)`, height: i % 2 === 0 ? '10px' : '6px' }} />;
           })}
-          <div
-            className="absolute left-1/2 top-1/2 h-12 w-1 origin-bottom rounded-full bg-red-400 transition-transform duration-100"
-            style={{ transform: `translateX(-50%) rotate(${angle}deg)`, transformOrigin: '50% 100%' }}
-          />
+          <div className="absolute left-1/2 top-1/2 h-12 w-1 origin-bottom rounded-full bg-red-400 transition-transform duration-100"
+            style={{ transform: `translateX(-50%) rotate(${angle}deg)`, transformOrigin: '50% 100%' }} />
           <div className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 text-center leading-none">
-            <span className="text-xl font-bold tabular-nums text-white">
-              {Math.round(speedKmh)}
-            </span>
-            <span className="block text-[9px] font-semibold tracking-widest text-white/60">
-              KM/H
-            </span>
+            <span className="text-xl font-bold tabular-nums text-white">{Math.round(speedKmh)}</span>
+            <span className="block text-[9px] font-semibold tracking-widest text-white/60">KM/H</span>
           </div>
-          <div
-            className={`absolute -top-2 left-1/2 -translate-x-1/2 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-              gear === 'R' ? 'bg-amber-400 text-slate-900' : gear === 'D' ? 'bg-emerald-400 text-slate-900' : 'bg-white/20 text-white'
-            }`}
-          >
-            {gear}
+          <div className={`absolute -top-2 left-1/2 -translate-x-1/2 rounded px-2 py-1 text-[10px] font-bold ${gearColor}`}>
+            {gear} · {gearNames[gear]}
           </div>
         </div>
+        {!walking && <div className="pointer-events-auto flex items-center gap-2">
+          <button onClick={onShiftDown} className="rounded-lg border border-white/25 bg-slate-900/85 px-3 py-2 text-sm font-bold text-white shadow-lg hover:bg-slate-700">E · Down</button>
+          <button onClick={onShiftUp} className="rounded-lg border border-white/25 bg-slate-900/85 px-3 py-2 text-sm font-bold text-white shadow-lg hover:bg-slate-700">Q · Up</button>
+        </div>}
       </div>
 
-      <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 select-none rounded-full bg-slate-900/70 px-4 py-1.5 text-center text-xs font-medium text-white/90 shadow-lg backdrop-blur">
-        W / ↑ accelerate · S / ↓ brake &amp; reverse · A / D steer · C camera ({firstPerson ? 'first-person' : 'third-person'}) · R reset
+      <div className="pointer-events-auto absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
+        <button onClick={onToggleSeat} className="rounded-full border border-white/30 bg-slate-900/85 px-4 py-2 text-xs font-bold text-white shadow-lg backdrop-blur hover:bg-slate-700">
+          {walking ? (nearVehicle ? 'F · Enter RV' : 'F · Return to RV (get closer)') : 'F · Exit RV'}
+        </button>
+        <div className="pointer-events-none rounded-full bg-slate-900/70 px-4 py-1.5 text-center text-xs font-medium text-white/90 shadow-lg backdrop-blur">
+          {walking
+            ? 'WASD move · Mouse look (click game) · Space jump · F enter RV'
+            : `W / ↑ throttle · S / ↓ brake · A / D steer · Q / E gears · C camera (${firstPerson ? 'first-person' : 'third-person'}) · R reset`}
+        </div>
       </div>
     </>
   );

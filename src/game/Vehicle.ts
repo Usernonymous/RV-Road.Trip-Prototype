@@ -17,6 +17,8 @@ const OFFROAD_DRAG = 1.3; // extra resistance off the pavement
 const STEER_RATE = 2.4; // rad/s at low speed
 const GRIP = 6.5; // how quickly velocity aligns to facing
 
+export type DriveGear = 'R' | 'N' | 'C' | 'H' | 'F';
+
 // Collision capsule: two circles along the RV's length, so the box follows heading
 const COLLISION_RADIUS = 1.35;
 const CIRCLE_OFFSET = 1.7; // circle centers at ±offset along forward
@@ -48,6 +50,7 @@ export class Vehicle {
     brake: number,
     steerInput: number,
     handbrake: boolean,
+    gear: DriveGear,
     obstacles: Obstacle[],
     roadHalfWidth: number,
     roadCurve: THREE.CatmullRomCurve3
@@ -63,13 +66,20 @@ export class Vehicle {
     }
     const offRoad = Math.sqrt(bestDist) > roadHalfWidth;
 
-    // Longitudinal forces
+    // Gear-specific drivetrain: reverse, neutral, hill-climb, handling and fast.
     const fwdSpeed = this.velocity.dot(forward);
+    const settings = {
+      R: { acceleration: REVERSE_ACCEL, maxSpeed: MAX_REVERSE, grip: GRIP, steering: STEER_RATE },
+      N: { acceleration: 0, maxSpeed: Infinity, grip: GRIP, steering: STEER_RATE },
+      C: { acceleration: 19, maxSpeed: 12, grip: 9.5, steering: 2.8 },
+      H: { acceleration: ACCEL, maxSpeed: 25, grip: 7.5, steering: STEER_RATE },
+      F: { acceleration: 12, maxSpeed: 38, grip: 4.8, steering: 2.0 },
+    }[gear];
     let accel = 0;
-    if (throttle > 0) accel += ACCEL * throttle * (fwdSpeed < 0 ? 1.4 : 1);
-    if (brake > 0) {
-      if (fwdSpeed > 0.5) accel -= BRAKE * brake;
-      else accel -= REVERSE_ACCEL * brake;
+    if (gear === 'R' && throttle > 0) accel -= settings.acceleration * throttle;
+    else if (gear !== 'N' && gear !== 'R' && throttle > 0) accel += settings.acceleration * throttle;
+    if (brake > 0 && Math.abs(fwdSpeed) > 0.35) {
+      accel -= Math.sign(fwdSpeed) * BRAKE * brake;
     }
     this.velocity.addScaledVector(forward, accel * dt);
 
@@ -82,15 +92,17 @@ export class Vehicle {
 
     // Clamp speeds
     const fwd = this.velocity.dot(forward);
-    if (fwd > MAX_SPEED) this.velocity.addScaledVector(forward, MAX_SPEED - fwd);
-    if (fwd < -MAX_REVERSE) this.velocity.addScaledVector(forward, -MAX_REVERSE - fwd);
+    const maxForward = gear === 'N' || gear === 'R' ? MAX_SPEED : settings.maxSpeed;
+    const maxReverse = gear === 'R' ? MAX_REVERSE : 8;
+    if (fwd > maxForward) this.velocity.addScaledVector(forward, maxForward - fwd);
+    if (fwd < -maxReverse) this.velocity.addScaledVector(forward, -maxReverse - fwd);
 
     // Handbrake: strong decel + reduced grip
     if (handbrake) this.velocity.multiplyScalar(1 - Math.min(3.5 * dt, 0.95));
 
     // Steering: speed-sensitive
     const speedFactor = 1 / (1 + sp * 0.055);
-    const targetSteer = steerInput * STEER_RATE * speedFactor;
+    const targetSteer = steerInput * settings.steering * speedFactor;
     this.steerAngle += (targetSteer - this.steerAngle) * Math.min(10 * dt, 1);
 
     if (sp > 0.3) {
@@ -100,7 +112,7 @@ export class Vehicle {
 
     // Grip: align velocity with the new heading
     const newForward = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
-    const grip = handbrake ? GRIP * 0.25 : GRIP;
+    const grip = handbrake ? settings.grip * 0.25 : settings.grip;
     const fwdComponent = this.velocity.dot(newForward);
     const latComponent = this.velocity.dot(right);
     const latDamped = latComponent * Math.exp(-grip * dt);

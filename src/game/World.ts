@@ -34,57 +34,55 @@ export class World {
     this.buildClouds();
   }
 
-  private buildGround() {
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(1200, 2400),
-      new THREE.MeshStandardMaterial({ color: 0x7cb556, roughness: 1 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.z = 900;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
+  getGroundHeight(x: number, z: number): number {
+    return Math.sin(z * 0.0042) * 3.1 + Math.sin(z * 0.0105 + x * 0.012) * 1.05 + Math.sin(x * 0.014) * 1.15;
+  }
 
-    // scattered grass patches for texture
-    const patchMat = new THREE.MeshStandardMaterial({ color: 0x8cc463, roughness: 1 });
-    for (let i = 0; i < 180; i++) {
-      const r = 20 + Math.random() * 520;
-      const z = 40 + Math.random() * 1720;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(2 + Math.random() * 5, 7), patchMat);
-      patch.rotation.x = -Math.PI / 2;
-      patch.position.set((Math.random() < 0.5 ? -1 : 1) * r, 0.02, z);
-      this.scene.add(patch);
+  private buildGround() {
+    const width = 1000, depth = 2200, sx = 90, sz = 190;
+    const positions: number[] = [], indices: number[] = [];
+    for (let iz = 0; iz <= sz; iz++) {
+      const z = -100 + iz / sz * depth;
+      for (let ix = 0; ix <= sx; ix++) {
+        const x = -width / 2 + ix / sx * width;
+        positions.push(x, this.getGroundHeight(x, z) - 0.08, z);
+      }
     }
+    for (let iz = 0; iz < sz; iz++) for (let ix = 0; ix < sx; ix++) {
+      const a = iz * (sx + 1) + ix, b = a + 1, c = a + sx + 1, d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      color: 0x78a94f, roughness: 1, flatShading: true
+    }));
+    terrain.receiveShadow = true;
+    this.scene.add(terrain);
   }
 
   private buildRoad(): THREE.CatmullRomCurve3 {
-    // An open, forward-moving country route. The curve is deliberately not closed:
-    // the first playable stretch is long enough to feel like a journey, not a loop.
     const pts: THREE.Vector3[] = [];
     const N = 46;
     for (let i = 0; i < N; i++) {
       const z = i * 42;
       const x = Math.sin(i * 0.31) * 34 + Math.sin(i * 0.11) * 18;
-      pts.push(new THREE.Vector3(x, 0, z));
+      pts.push(new THREE.Vector3(x, this.getGroundHeight(x, z) + 0.16, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.45);
-
-    const SEGMENTS = 900;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const up = new THREE.Vector3(0, 1, 0);
-    const tangent = new THREE.Vector3();
-    const side = new THREE.Vector3();
-    const p = new THREE.Vector3();
+    const SEGMENTS = 1100;
+    const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+    const up = new THREE.Vector3(0, 1, 0), tangent = new THREE.Vector3();
+    const side = new THREE.Vector3(), p = new THREE.Vector3();
     for (let i = 0; i <= SEGMENTS; i++) {
       const t = i / SEGMENTS;
-      curve.getPointAt(t, p);
-      curve.getTangentAt(t, tangent);
+      curve.getPointAt(t, p); curve.getTangentAt(t, tangent);
       side.crossVectors(up, tangent).normalize().multiplyScalar(ROAD_HALF_WIDTH);
-      positions.push(p.x - side.x, 0.05, p.z - side.z);
-      positions.push(p.x + side.x, 0.05, p.z + side.z);
-      uvs.push(0, t * 120, 1, t * 120);
+      positions.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z);
+      uvs.push(0, t * 85, 1, t * 85);
     }
-    const indices: number[] = [];
     for (let i = 0; i < SEGMENTS; i++) {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
       indices.push(a, c, b, b, c, d);
@@ -92,42 +90,28 @@ export class World {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    const road = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x393d43, roughness: 0.88 }));
-    road.receiveShadow = true;
-    this.scene.add(road);
+    geo.setIndex(indices); geo.computeVertexNormals();
+    const road = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      color: 0x987044, roughness: 1, flatShading: true, side: THREE.DoubleSide
+    }));
+    road.receiveShadow = true; this.scene.add(road);
 
-    // Use narrow 3D strips aligned to each road tangent; this avoids the
-    // diagonal/sideways dash rotation problem from the old plane-based markings.
-    const dashMat = new THREE.MeshStandardMaterial({ color: 0xf4e7a2, roughness: 0.75 });
-    const dashGeo = new THREE.BoxGeometry(0.16, 0.035, 2.7);
-    const forward = new THREE.Vector3(0, 0, 1);
-    for (let i = 0; i < 360; i++) {
-      const t = (i + 0.5) / 360;
-      curve.getPointAt(t, p);
-      curve.getTangentAt(t, tangent).setY(0).normalize();
-      const dash = new THREE.Mesh(dashGeo, dashMat);
-      dash.position.set(p.x, 0.085, p.z);
-      dash.quaternion.setFromUnitVectors(forward, tangent);
-      this.scene.add(dash);
-    }
-
-    // Subtle road-edge lines improve readability at speed.
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd7d2bd, roughness: 0.8 });
-    for (const sideSign of [-1, 1]) {
-      const edgeGeo = new THREE.BufferGeometry();
-      const edgePositions: number[] = [];
+    const rutMat = new THREE.MeshStandardMaterial({ color: 0x725333, roughness: 1, side: THREE.DoubleSide });
+    for (const offset of [-1.15, 1.15]) {
+      const rp: number[] = [], ri: number[] = [];
       for (let i = 0; i <= SEGMENTS; i++) {
         const t = i / SEGMENTS;
-        curve.getPointAt(t, p);
-        curve.getTangentAt(t, tangent);
-        side.crossVectors(up, tangent).normalize().multiplyScalar(ROAD_HALF_WIDTH - 0.22);
-        edgePositions.push(p.x + side.x * sideSign, 0.075, p.z + side.z * sideSign);
+        curve.getPointAt(t, p); curve.getTangentAt(t, tangent);
+        side.crossVectors(up, tangent).normalize();
+        const cx = p.x + side.x * offset, cy = p.y + side.y * offset + 0.018, cz = p.z + side.z * offset;
+        rp.push(cx - side.x * 0.13, cy - side.y * 0.13, cz - side.z * 0.13);
+        rp.push(cx + side.x * 0.13, cy + side.y * 0.13, cz + side.z * 0.13);
+        if (i < SEGMENTS) { const n = i * 2; ri.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); }
       }
-      edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3));
-      const edge = new THREE.Line(edgeGeo, edgeMat);
-      this.scene.add(edge);
+      const rg = new THREE.BufferGeometry();
+      rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+      rg.setIndex(ri); rg.computeVertexNormals();
+      this.scene.add(new THREE.Mesh(rg, rutMat));
     }
     return curve;
   }

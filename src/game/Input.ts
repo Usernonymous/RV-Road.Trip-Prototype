@@ -5,6 +5,9 @@ export class Input {
   private keys = new Set<string>();
   onToggleCamera: (() => void) | null = null;
   onReset: (() => void) | null = null;
+  onGearUp: (() => void) | null = null;
+  onGearDown: (() => void) | null = null;
+  onToggleSeat: (() => void) | null = null;
 
   private readonly down = (e: KeyboardEvent) => {
     if (e.repeat) return;
@@ -12,6 +15,9 @@ export class Input {
     this.keys.add(code);
     if (code === 'KeyC') this.onToggleCamera?.();
     if (code === 'KeyR') this.onReset?.();
+    if (code === 'KeyQ') this.onGearUp?.();
+    if (code === 'KeyE') this.onGearDown?.();
+    if (code === 'KeyF') this.onToggleSeat?.();
     if (
       ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)
     ) {
