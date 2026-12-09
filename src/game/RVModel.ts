@@ -6,6 +6,8 @@ export class RVModel {
   private wheels: THREE.Mesh[] = [];
   private steerWheels: THREE.Group[] = [];
   private steeringWheel: THREE.Group;
+  private sideDoor!: THREE.Group;
+  private doorOpen = false;
 
   constructor() {
     const tan = new THREE.MeshStandardMaterial({color:0xd8c09a,roughness:0.48});
@@ -29,8 +31,8 @@ export class RVModel {
 
     // Main coach shell: open window bands make the interior readable from outside.
     box(4.25,0.42,13.4,tan,0,0.48,0); // chassis
-    box(4.05,1.18,13.1,cream,0,1.22,0); // lower body
-    box(4.05,0.48,13.1,tan,0,2.08,0); // upper wall band
+    // The cabin is built from separate wall sections rather than a solid box,
+    // leaving real window openings and a walk-through side doorway.
     box(4.05,0.20,13.1,blue,0,2.43,0); // roofline stripe
     box(3.95,0.22,13.0,cream,0,3.16,-0.05); // roof cap
     box(4.08,0.28,13.15,orange,0,0.62,0);
@@ -42,15 +44,26 @@ export class RVModel {
     box(3.9,0.28,0.38,dark,0,0.66,-6.72);
     // Side window openings with broad blue frames; transparent glass keeps furnishings visible.
     for(const side of [-1,1]){
-      box(0.12,0.12,11.7,blue,side*2.04,2.84,0);
-      for(const z of [-4.3,-1.5,1.5,4.3]){
-        box(0.10,0.95,2.25,glass,side*2.035,2.76,z);
-        box(0.16,0.09,2.35,blue,side*2.06,3.27,z);
-        box(0.16,0.09,2.35,blue,side*2.06,2.25,z);
+      // Wall pillars between windows; the center-left section is left open for the door.
+      for(const [z,d] of [[-5.82,1.16],[-3.25,0.42],[3.25,0.42],[5.82,1.16]] as const)
+        box(0.12,1.48,d,tan,side*2.04,1.92,z);
+      for(const z of [-4.3,-2.15,2.15,4.3]){
+        box(0.10,0.92,1.72,glass,side*2.035,1.98,z);
+        box(0.16,0.09,1.82,blue,side*2.06,2.48,z);
+        box(0.16,0.09,1.82,blue,side*2.06,1.48,z);
       }
-      box(0.14,1.1,0.12,blue,side*2.06,2.75,-2.9);
-      box(0.14,1.1,0.12,blue,side*2.06,2.75,2.9);
+      box(0.14,1.1,0.12,blue,side*2.06,1.98,-3.15);
+      box(0.14,1.1,0.12,blue,side*2.06,1.98,3.15);
     }
+    // Left-side entrance door with an outward-swinging hinge.
+    this.sideDoor = new THREE.Group();
+    this.sideDoor.position.set(-2.02,0.82,-0.78);
+    const doorLeaf = box(0.13,2.02,1.52,blue,0,1.01,0.76,this.sideDoor);
+    box(0.05,1.78,1.30,cream,-0.075,1.01,0.76,this.sideDoor);
+    box(0.07,0.16,0.07,metal,-0.12,1.02,1.28,this.sideDoor);
+    doorLeaf.castShadow = true;
+    this.root.add(this.sideDoor);
+
     // Rear wall and front bulkhead, leaving a clear central aisle.
     box(3.9,2.35,0.16,tan,0,1.72,-6.55);
     box(0.12,2.3,0.15,cream,-1.95,1.7,5.65);
@@ -146,6 +159,16 @@ export class RVModel {
       this.wheels.push(wheel);this.steerWheels.push(pivot);
     }
     this.root.traverse(o=>{if(o instanceof THREE.Mesh)o.receiveShadow=true;});
+  }
+
+  toggleSideDoor(){
+    this.doorOpen = !this.doorOpen;
+    this.sideDoor.rotation.y = this.doorOpen ? -1.18 : 0;
+    return this.doorOpen;
+  }
+
+  getSideDoorWorldPosition(){
+    return new THREE.Vector3(-2.1,1.1,0).applyMatrix4(this.root.matrixWorld);
   }
 
   animate(speed:number,steerAngle:number,dt:number){

@@ -162,13 +162,27 @@ export class Game {
     }
   }
 
-  /** G sits in the nearest cabin station, or stands back up from it. */
+  private getWalkGroundHeight(x:number,z:number){
+    const local = new THREE.Vector3(x,this.player.position.y,z);
+    this.rv.root.worldToLocal(local);
+    if(Math.abs(local.x)<1.82 && local.z>-6.1 && local.z<5.45){
+      return this.vehicle.position.y + 0.84;
+    }
+    return this.world.getGroundHeight(x,z);
+  }
+
+  /** G opens/closes the side door when nearby, otherwise uses the nearest seat. */
   interactWithCabin() {
     if (!this.walking) return;
     if (this.sitting) {
       this.sitting = false;
       this.player.setSitting(false);
       this.player.teleport(this.seatExit);
+      return;
+    }
+    const doorDistance = this.player.position.distanceTo(this.rv.getSideDoorWorldPosition());
+    if(doorDistance < 3.4){
+      this.rv.toggleSideDoor();
       return;
     }
     const seats = [
@@ -250,7 +264,7 @@ export class Game {
       const forward = (this.input.held('accelerate') ? 1 : 0) - (this.input.held('brake') ? 1 : 0);
       const strafe = (this.input.held('left') ? 1 : 0) - (this.input.held('right') ? 1 : 0);
         this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw,
-          (x, z) => this.world.getGroundHeight(x, z), this.input.held('sprint'));
+          (x, z) => this.getWalkGroundHeight(x, z), this.input.held('sprint'));
       }
       return;
     }

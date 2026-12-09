@@ -88,7 +88,7 @@ export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
         </button>
         <div className="pointer-events-none rounded-2xl border border-white/30 bg-slate-950/75 px-4 py-2 text-center text-[11px] font-bold text-white shadow-lg backdrop-blur-md">
           {walking
-            ? 'WASD MOVE  ·  MOUSE LOOK  ·  SHIFT SPRINT  ·  SPACE JUMP  ·  G SIT'
+            ? 'WASD MOVE  ·  MOUSE LOOK  ·  SHIFT SPRINT  ·  G OPEN DOOR / USE SEAT'
             : `W / ↑ ACCELERATE  ·  S / ↓ BRAKE  ·  A / D STEER  ·  C CAMERA (${firstPerson ? '1ST' : '3RD'})  ·  CHECKPOINTS SAVE`}
         </div>
       </div>

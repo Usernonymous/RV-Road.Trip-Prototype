@@ -6,14 +6,14 @@ export interface Obstacle {
   max: THREE.Vector3;
 }
 
-const ACCEL = 14; // m/s^2 forward
+const ACCEL = 15; // m/s^2 forward
 const BRAKE = 26;
 const REVERSE_ACCEL = 7;
 const MAX_SPEED = 34; // ~122 km/h
 const MAX_REVERSE = 8;
 const DRAG = 0.012; // quadratic coefficient (terminal speed ~122 km/h under full throttle)
 const ROLL = 0.9; // constant rolling resistance
-const OFFROAD_DRAG = 1.3; // extra resistance off the pavement
+const OFFROAD_DRAG = 2.0; // extra resistance off the pavement
 const STEER_RATE = 1.65; // steering input range; actual yaw rate is speed-limited
 const GRIP = 6.5; // how quickly velocity aligns to facing
 
@@ -60,11 +60,17 @@ export class Vehicle {
 
     // Off-road check against a cached arc-length sampling of the road
     let bestDist = Infinity;
-    for (const p of roadSamples(roadCurve)) {
-      const d = p.distanceToSquared(this.position);
-      if (d < bestDist) bestDist = d;
+    let nearestRoadT = 0;
+    const samples = roadSamples(roadCurve);
+    for (let i = 0; i < samples.length; i++) {
+      const d = samples[i].distanceToSquared(this.position);
+      if (d < bestDist) { bestDist = d; nearestRoadT = i / (samples.length - 1); }
     }
     const offRoad = Math.sqrt(bestDist) > roadHalfWidth;
+    const roadTangent = roadCurve.getTangentAt(nearestRoadT);
+    // Gravity pulls the RV backward on climbs and accelerates it on descents.
+    const gradeGravity = -9.81 * roadTangent.y;
+    this.velocity.addScaledVector(forward, gradeGravity * dt);
 
     // Gear-specific drivetrain: reverse, neutral, hill-climb, handling and fast.
     const fwdSpeed = this.velocity.dot(forward);

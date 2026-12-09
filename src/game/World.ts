@@ -38,12 +38,19 @@ export class World {
   }
 
   getGroundHeight(x: number, z: number): number {
-    // Broad hills with sharper shoulders create visible climbs, crests and long descents.
-    return Math.sin(z * 0.0028) * 18 + Math.sin(z * 0.0065 + x * 0.008) * 5.5 + Math.sin(x * 0.009) * 4.2 + Math.sin((x + z) * 0.0037) * 2.2;
+    // Layered foothills, long mountain shoulders and sharper ridge crossings.
+    // The route deliberately climbs and drops rather than staying on a flat plane.
+    const rolling = Math.sin(z * 0.0034) * 22;
+    const ridges = Math.sin(z * 0.0085 + x * 0.006) * 9;
+    const crossHills = Math.sin(x * 0.010) * 6 + Math.sin((x + z) * 0.0045) * 3.5;
+    const ridgeA = 19 * Math.exp(-Math.pow((z - 520) / 125, 2));
+    const ridgeB = 27 * Math.exp(-Math.pow((z - 1120) / 155, 2));
+    const ridgeC = 22 * Math.exp(-Math.pow((z - 1660) / 135, 2));
+    return rolling + ridges + crossHills + ridgeA + ridgeB + ridgeC;
   }
 
   private buildGround() {
-    const width = 1400, depth = 2500, sx = 140, sz = 250;
+    const width = 1400, depth = 2500, sx = 180, sz = 360;
     const positions: number[] = [], indices: number[] = [];
     for (let iz = 0; iz <= sz; iz++) {
       const z = -250 + iz / sz * depth;
@@ -72,7 +79,7 @@ export class World {
     const N = 46;
     for (let i = 0; i < N; i++) {
       const z = i * 42;
-      const x = Math.sin(i * 0.31) * 34 + Math.sin(i * 0.11) * 18;
+      const x = Math.sin(i * 0.31) * 43 + Math.sin(i * 0.11) * 24 + Math.sin(i * 0.57) * 5;
       pts.push(new THREE.Vector3(x, this.getGroundHeight(x, z) + 0.16, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.45);
