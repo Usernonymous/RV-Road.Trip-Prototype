@@ -180,8 +180,9 @@ export class Game {
       this.player.teleport(this.seatExit);
       return;
     }
-    const doorDistance = this.player.position.distanceTo(this.rv.getSideDoorWorldPosition());
-    if(doorDistance < 3.4){
+    const doorLocal = this.rv.root.worldToLocal(this.player.position.clone());
+    const atDoorway = Math.abs(doorLocal.x + 2.1) < 2.1 && Math.abs(doorLocal.z) < 0.85;
+    if(atDoorway){
       this.rv.toggleSideDoor();
       return;
     }
