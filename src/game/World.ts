@@ -13,7 +13,7 @@ export class World {
 
   constructor() {
     this.scene.background = new THREE.Color(0x8ed4f7);
-    this.scene.fog = new THREE.Fog(0xa8ddf5, 180, 650);
+    this.scene.fog = new THREE.Fog(0xa8ddf5, 260, 1050);
 
     const sun = new THREE.DirectionalLight(0xfff3d6, 2.2);
     sun.position.set(60, 90, 40);
@@ -33,19 +33,20 @@ export class World {
     this.roadCurve = this.buildRoad();
     this.buildCheckpointGates();
     this.buildScenery();
+    this.buildMountains();
     this.buildClouds();
   }
 
   getGroundHeight(x: number, z: number): number {
     // Broad hills with sharper shoulders create visible climbs, crests and long descents.
-    return Math.sin(z * 0.0031) * 10.5 + Math.sin(z * 0.0072 + x * 0.009) * 2.4 + Math.sin(x * 0.012) * 1.8;
+    return Math.sin(z * 0.0028) * 18 + Math.sin(z * 0.0065 + x * 0.008) * 5.5 + Math.sin(x * 0.009) * 4.2 + Math.sin((x + z) * 0.0037) * 2.2;
   }
 
   private buildGround() {
-    const width = 1000, depth = 2200, sx = 90, sz = 190;
+    const width = 1400, depth = 2500, sx = 140, sz = 250;
     const positions: number[] = [], indices: number[] = [];
     for (let iz = 0; iz <= sz; iz++) {
-      const z = -100 + iz / sz * depth;
+      const z = -250 + iz / sz * depth;
       for (let ix = 0; ix <= sx; ix++) {
         const x = -width / 2 + ix / sx * width;
         positions.push(x, this.getGroundHeight(x, z) - 0.08, z);
@@ -183,10 +184,10 @@ export class World {
     };
 
     // Trees lining both sides, denser with distance from the road
-    for (let i = 0; i < 280; i++) {
-      const t = Math.min(0.985, i / 280 + Math.random() * 0.003);
+    for (let i = 0; i < 720; i++) {
+      const t = Math.min(0.985, i / 720 + Math.random() * 0.002);
       const side = Math.random() < 0.5 ? -1 : 1;
-      const dist = 9 + Math.random() * 55;
+      const dist = 10 + Math.random() * 72;
       const { x, z } = place(t, side, dist);
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
@@ -255,8 +256,8 @@ export class World {
     }
 
     // Rocks and bushes farther out
-    for (let i = 0; i < 30; i++) {
-      const r = 45 + Math.random() * 130;
+    for (let i = 0; i < 115; i++) {
+      const r = 48 + Math.random() * 190;
       const x = (Math.random() < 0.5 ? -1 : 1) * r;
       const z = 40 + Math.random() * 1720;
       const rock = new THREE.Mesh(leafGeo, rockMat);
@@ -265,6 +266,72 @@ export class World {
       rock.castShadow = true;
       this.scene.add(rock);
       if (rock.scale.x > 0.9) this.addObstacle(x, z, 1.2, 1.2);
+    }
+  }
+
+  /** Large stylized mountain ranges frame the road and remain visible above the hills. */
+  private buildMountains() {
+    const mountainMats = [
+      new THREE.MeshStandardMaterial({ color: 0x667b70, roughness: 1, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x7e8b83, roughness: 1, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x536b62, roughness: 1, flatShading: true }),
+    ];
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xe8f0ed, roughness: 1, flatShading: true });
+    const curve = this.roadCurve;
+
+    // Stagger peaks along both sides of the full drive so the landscape has a clear horizon.
+    for (let i = 0; i < 76; i++) {
+      const t = Math.min(0.985, (i / 76) + Math.random() * 0.006);
+      const side = i % 2 === 0 ? -1 : 1;
+      const point = curve.getPointAt(t);
+      const tangent = curve.getTangentAt(t);
+      const distance = 105 + Math.random() * 205;
+      const x = point.x + tangent.z * side * distance;
+      const z = point.z - tangent.x * side * distance;
+      const height = 48 + Math.random() * 92;
+      const radius = 34 + Math.random() * 42;
+      const mountain = new THREE.Mesh(
+        new THREE.ConeGeometry(radius, height, 7 + (i % 3), 2),
+        mountainMats[i % mountainMats.length]
+      );
+      mountain.position.set(x, this.getGroundHeight(x, z) + height * 0.48, z);
+      mountain.rotation.y = Math.random() * Math.PI * 2;
+      mountain.scale.set(1, 1, 0.82 + Math.random() * 0.45);
+      mountain.castShadow = true;
+      mountain.receiveShadow = true;
+      this.scene.add(mountain);
+
+      if (height > 112) {
+        const capHeight = height * 0.2;
+        const cap = new THREE.Mesh(
+          new THREE.ConeGeometry(radius * 0.25, capHeight, 7),
+          snowMat
+        );
+        cap.position.set(x, mountain.position.y + height * 0.36, z);
+        cap.rotation.y = mountain.rotation.y;
+        this.scene.add(cap);
+      }
+    }
+
+    // A few nearer foothills add layered depth between the road and the distant peaks.
+    for (let i = 0; i < 42; i++) {
+      const t = Math.min(0.98, i / 42 + Math.random() * 0.01);
+      const side = i % 2 === 0 ? 1 : -1;
+      const point = curve.getPointAt(t);
+      const tangent = curve.getTangentAt(t);
+      const distance = 72 + Math.random() * 48;
+      const x = point.x + tangent.z * side * distance;
+      const z = point.z - tangent.x * side * distance;
+      const height = 18 + Math.random() * 30;
+      const hill = new THREE.Mesh(
+        new THREE.ConeGeometry(24 + Math.random() * 24, height, 8),
+        mountainMats[(i + 1) % mountainMats.length]
+      );
+      hill.position.set(x, this.getGroundHeight(x, z) + height * 0.45, z);
+      hill.rotation.y = Math.random() * Math.PI * 2;
+      hill.scale.z = 1.35;
+      hill.castShadow = true;
+      this.scene.add(hill);
     }
   }
 
