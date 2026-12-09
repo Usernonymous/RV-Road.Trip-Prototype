@@ -20,8 +20,8 @@ const GRIP = 6.5; // how quickly velocity aligns to facing
 export type DriveGear = 'R' | 'P' | 'N' | 'D' | 'C';
 
 // Collision capsule: two circles along the RV's length, so the box follows heading
-const COLLISION_RADIUS = 1.75;
-const CIRCLE_OFFSET = 4.0; // circle centers at ±offset along forward
+const COLLISION_RADIUS = 2.05;
+const CIRCLE_OFFSET = 4.35; // two broad contact zones cover nearly the full coach length
 
 // Road samples cached per curve for the off-road check
 const roadCache = new WeakMap<THREE.CatmullRomCurve3, THREE.Vector3[]>();
@@ -58,7 +58,8 @@ export class Vehicle {
     const forward = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
     const right = new THREE.Vector3(forward.z, 0, -forward.x);
 
-    // Off-road check against a cached arc-length sampling of the road
+    // Off-road check against a cached arc-length sampling of the road.
+    // The centerline check is paired with a wider body collision capsule below.
     let bestDist = Infinity;
     let nearestRoadT = 0;
     const samples = roadSamples(roadCurve);
