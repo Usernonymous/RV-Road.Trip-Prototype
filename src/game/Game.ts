@@ -27,6 +27,8 @@ export class Game {
   private player = new Player();
   private gear: DriveGear = 'H';
   private walking = false;
+  private sitting = false;
+  private seatExit = new THREE.Vector3();
   private walkYaw = 0;
   private walkPitch = 0.18;
   private roadPitch = 0;
@@ -68,6 +70,7 @@ export class Game {
     this.input.onGearUp = () => this.shiftGear(1);
     this.input.onGearDown = () => this.shiftGear(-1);
     this.input.onToggleSeat = () => this.toggleSeat();
+    this.input.onInteract = () => this.interactWithCabin();
     this.canvasClickHandler = () => {
       if (this.walking && document.pointerLockElement !== canvas) void canvas.requestPointerLock?.();
     };
@@ -139,18 +142,55 @@ export class Game {
       this.player.teleport(spawn);
       this.player.root.visible = true;
       this.walking = true;
+      this.sitting = false;
+      this.player.setSitting(false);
       this.walkYaw = this.vehicle.heading;
       this.walkPitch = 0.18;
       return;
     }
     if (this.player.position.distanceTo(this.vehicle.position) <= 10) {
       this.walking = false;
+      this.sitting = false;
+      this.player.setSitting(false);
       this.player.root.visible = false;
       this.vehicle.velocity.set(0, 0, 0);
       this.rv.root.updateMatrixWorld(true);
       this.cameraRig.snap(this.rv.root);
       if (document.pointerLockElement) document.exitPointerLock();
     }
+  }
+
+  /** G sits in the nearest cabin station, or stands back up from it. */
+  interactWithCabin() {
+    if (!this.walking) return;
+    if (this.sitting) {
+      this.sitting = false;
+      this.player.setSitting(false);
+      this.player.teleport(this.seatExit);
+      return;
+    }
+    const seats = [
+      new THREE.Vector3(0.95, 1.12, 5.2), new THREE.Vector3(-0.95, 1.12, 5.2),
+      new THREE.Vector3(-1.12, 1.12, 0.85), new THREE.Vector3(1.12, 1.12, 0.85),
+      new THREE.Vector3(-1.12, 1.12, 3.05), new THREE.Vector3(1.12, 1.12, 3.05),
+      new THREE.Vector3(-1.18, 1.15, -1.78),
+      new THREE.Vector3(-1.12, 1.55, -4.65), new THREE.Vector3(1.12, 1.55, -4.65),
+      new THREE.Vector3(-1.12, 2.55, -4.65), new THREE.Vector3(1.12, 2.55, -4.65),
+    ];
+    let nearest: THREE.Vector3 | null = null;
+    let nearestDistance = 2.8;
+    for (const local of seats) {
+      const world = local.clone().applyMatrix4(this.rv.root.matrixWorld);
+      const distance = world.distanceTo(this.player.position);
+      if (distance < nearestDistance) { nearest = world; nearestDistance = distance; }
+    }
+    if (!nearest) return;
+    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.vehicle.heading);
+    this.seatExit.copy(nearest).addScaledVector(forward, -1.2);
+    this.sitting = true;
+    this.player.setSitting(true);
+    this.player.teleport(nearest);
+    this.player.root.rotation.y = this.vehicle.heading;
   }
 
   private placeAtRoadT(t: number) {
@@ -167,6 +207,8 @@ export class Game {
     this.placeAtRoadT(this.checkpointT);
     this.player.root.visible = false;
     this.walking = false;
+    this.sitting = false;
+    this.player.setSitting(false);
     this.player.teleport(this.vehicle.position.clone());
     this.rv.root.position.copy(this.vehicle.position);
     this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, 0);
@@ -198,7 +240,8 @@ export class Game {
 
   private step(dt: number) {
     if (this.walking) {
-      this.walkYaw -= this.lookX * 0.0025;
+      if (!this.sitting) {
+        this.walkYaw -= this.lookX * 0.0025;
       this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - this.lookY * 0.0018, -0.25, 0.85);
       this.lookX = 0;
       this.lookY = 0;
@@ -206,6 +249,7 @@ export class Game {
       const strafe = (this.input.held('left') ? 1 : 0) - (this.input.held('right') ? 1 : 0);
       this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw,
         (x, z) => this.world.getGroundHeight(x, z));
+      }
       return;
     }
     const throttle = this.input.held('accelerate') ? 1 : 0;

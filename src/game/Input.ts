@@ -7,6 +7,7 @@ export class Input {
   onGearUp: (() => void) | null = null;
   onGearDown: (() => void) | null = null;
   onToggleSeat: (() => void) | null = null;
+  onInteract: (() => void) | null = null;
 
   private readonly down = (e: KeyboardEvent) => {
     if (e.repeat) return;
@@ -16,6 +17,7 @@ export class Input {
     if (code === 'KeyQ') this.onGearUp?.();
     if (code === 'KeyE') this.onGearDown?.();
     if (code === 'KeyF') this.onToggleSeat?.();
+    if (code === 'KeyG') this.onInteract?.();
     if (
       ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)
     ) {

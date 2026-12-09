@@ -38,6 +38,14 @@ export class Player {
     this.root.add(this.body);this.root.visible=false;
   }
 
+  setSitting(sitting:boolean){
+    this.body.position.y = sitting ? -0.34 : 0;
+    this.legs[0].rotation.x = sitting ? -Math.PI / 2 : 0;
+    this.legs[1].rotation.x = sitting ? -Math.PI / 2 : 0;
+    this.arms[0].rotation.x = sitting ? -0.55 : 0;
+    this.arms[1].rotation.x = sitting ? -0.55 : 0;
+  }
+
   teleport(position:THREE.Vector3){
     this.position.copy(position);this.velocity.set(0,0,0);this.verticalSpeed=0;this.grounded=true;this.sync();
   }

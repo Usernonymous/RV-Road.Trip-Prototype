@@ -3,8 +3,8 @@ import * as THREE from 'three';
 export type CameraMode = 'third' | 'first';
 
 // Behind the RV: the model's cab points +z in local space
-const THIRD_OFFSET = new THREE.Vector3(0, 6.5, -14.5);
-const FIRST_LOCAL = new THREE.Vector3(0.48, 1.95, 4.65); // driver's seat
+const THIRD_OFFSET = new THREE.Vector3(0, 8.0, -20.0);
+const FIRST_LOCAL = new THREE.Vector3(0.95, 2.08, 6.25); // driver's seat
 
 /** Chase camera (smoothed) and driver's-seat first-person camera. */
 export class CameraRig {
