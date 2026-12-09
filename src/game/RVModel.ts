@@ -149,6 +149,71 @@ export class RVModel {
     for(const x of [-0.7,0.7])box(0.08,2.1,0.08,metal,x,1.75,-6.72);
     for(const y of [0.9,1.35,1.8,2.25])box(1.4,0.06,0.06,metal,0,y,-6.72);
 
+    // Coach-built exterior details: wraparound front fascia, grille, lamps and trim.
+    box(3.72,0.42,0.22,cream,0,1.02,8.42);
+    box(1.48,0.58,0.12,dark,0,1.28,8.56);
+    for(let i=0;i<5;i++)box(1.28,0.035,0.035,metal,0,1.08+i*0.10,8.64);
+    box(0.72,0.24,0.16,orange,-1.48,1.28,8.53);
+    box(0.72,0.24,0.16,orange,1.48,1.28,8.53);
+    for(const x of [-1.48,1.48]){
+      const lamp= new THREE.Mesh(new THREE.BoxGeometry(0.48,0.28,0.13),white);
+      lamp.position.set(x,1.78,8.53);this.root.add(lamp);
+      const indicator=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.12,0.14),orange);
+      indicator.position.set(x*1.18,1.72,8.54);this.root.add(indicator);
+    }
+    // Raised roof cap, skylights, solar panel and roof ventilation.
+    box(2.65,0.045,2.6,dark,0,3.31,-3.75);
+    box(2.45,0.055,2.38,blue,0,3.36,-3.75);
+    for(let i=0;i<5;i++)box(2.3,0.018,0.025,metal,0,3.40,-4.72+i*0.48);
+    box(0.92,0.12,1.05,metal,-1.15,3.43,1.1);
+    box(0.82,0.08,0.9,white,-1.15,3.52,1.1);
+    // Side coach graphics, luggage bay seams, handles and amber marker lights.
+    for(const side of [-1,1]){
+      box(0.035,0.11,10.8,orange,side*2.12,1.18,0);
+      box(0.035,0.055,10.6,blue,side*2.13,1.34,0);
+      for(const z of [-5.6,-3.7,-1.8,0.1,2.0,3.9,5.8]){
+        box(0.035,0.52,0.035,dark,side*2.12,0.95,z);
+        box(0.05,0.14,0.3,orange,side*2.13,1.75,z);
+      }
+      box(0.12,0.08,0.7,metal,side*2.25,2.82,6.9);
+      box(0.12,0.08,0.7,metal,side*2.25,2.82,-6.2);
+    }
+    // Rear bumper, tail lamps and spare-wheel mount.
+    box(3.75,0.32,0.3,dark,0,0.72,-6.86);
+    for(const x of [-1.48,1.48]){
+      box(0.42,0.72,0.14,orange,x,1.65,-6.72);
+      box(0.28,0.28,0.16,dark,x,1.7,-6.82);
+    }
+    // Warm cabin finish: ceiling ribs, overhead lockers, cushions and soft lighting.
+    for(const z of [-2.9,-1.1,0.9,3.9])box(3.55,0.07,0.09,wood,0,2.88,z);
+    for(const side of [-1,1]){
+      box(0.58,0.46,2.55,wood,side*1.55,2.55,-0.95);
+      box(0.62,0.055,2.58,tan,side*1.55,2.31,-0.95);
+      for(const z of [-1.8,-0.8,0.2]){
+        box(0.025,0.025,0.18,metal,side*1.88,2.52,z);
+      }
+    }
+    // Kitchen backsplash, cabinet fronts, oven glass and small cabin fixtures.
+    box(0.08,0.55,2.75,tan,1.91,1.92,0.72);
+    for(const z of [-0.25,0.65,1.55]){
+      box(0.045,0.62,0.78,wood,1.91,1.0,z);
+      box(0.055,0.06,0.12,metal,1.96,1.15,z);
+    }
+    box(0.055,0.32,0.36,glass,1.76,1.82,1.2);
+    box(0.05,0.05,0.28,metal,1.8,2.03,1.2);
+    // Dinette pillows and bed headboards make the living space feel occupied.
+    for(const x of [-1.12,1.12]){
+      for(const z of [1.05,3.05])box(0.52,0.16,0.38,white,x,1.39,z-0.28);
+      for(const level of [1.35,2.35])box(1.38,0.12,0.28,tan,x,level+0.34,-5.72);
+    }
+    // Cockpit trim, instrument panel and passenger-side glove box.
+    box(3.35,0.16,0.42,wood,0,1.98,6.58);
+    box(0.78,0.18,0.08,blue,0.15,2.12,6.77);
+    for(const x of [-0.7,-0.35,0.35,0.7]){
+      const dial=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.035,16),metal);
+      dial.rotation.x=Math.PI/2;dial.position.set(x,2.12,6.78);this.root.add(dial);
+    }
+
     // Six large wheels for a heavy motorhome.
     const wheelGeo=new THREE.CylinderGeometry(0.82,0.82,0.55,28);wheelGeo.rotateZ(Math.PI/2);
     const rimGeo=new THREE.CylinderGeometry(0.47,0.47,0.57,20);rimGeo.rotateZ(Math.PI/2);
