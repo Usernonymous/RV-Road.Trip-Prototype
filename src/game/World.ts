@@ -50,13 +50,19 @@ export class World {
   }
 
   private buildGround() {
-    const width = 1400, depth = 2500, sx = 180, sz = 360;
-    const positions: number[] = [], indices: number[] = [];
+    const width = 1400, depth = 2500, sx = 260, sz = 520;
+    const positions: number[] = [], colors: number[] = [], indices: number[] = [];
+    const grassA = new THREE.Color(0x6f9d49), grassB = new THREE.Color(0x89ad58), dryEarth = new THREE.Color(0xb69a68), stone = new THREE.Color(0x8b8b78);
     for (let iz = 0; iz <= sz; iz++) {
       const z = -250 + iz / sz * depth;
       for (let ix = 0; ix <= sx; ix++) {
         const x = -width / 2 + ix / sx * width;
-        positions.push(x, this.getGroundHeight(x, z) - 0.08, z);
+        const height = this.getGroundHeight(x, z);
+        positions.push(x, height - 0.08, z);
+        const patch = Math.sin(x * 0.027 + z * 0.013) * Math.cos(z * 0.021 - x * 0.009);
+        const slope = Math.abs(Math.cos(z * 0.0034) * 0.075 + Math.cos(z * 0.0085 + x * 0.006) * 0.075);
+        const tint = patch > 0.56 ? dryEarth : slope > 0.105 ? stone : (patch < -0.3 ? grassA : grassB);
+        colors.push(tint.r, tint.g, tint.b);
       }
     }
     for (let iz = 0; iz < sz; iz++) for (let ix = 0; ix < sx; ix++) {
@@ -65,10 +71,11 @@ export class World {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      color: 0x78a94f, roughness: 1, flatShading: true
+      color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true
     }));
     terrain.receiveShadow = true;
     this.scene.add(terrain);
