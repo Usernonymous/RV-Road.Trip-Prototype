@@ -1,0 +1,12 @@
+{
+  "name": "rv-roadtrip",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run dev --prefix client",
+    "build": "npm run build --prefix client",
+    "preview": "npm run preview --prefix client",
+    "typecheck": "npm run typecheck --prefix client"
+  }
+}
