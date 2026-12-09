@@ -26,7 +26,7 @@ export class Game {
   private rv = new RVModel();
   private vehicle = new Vehicle();
   private player = new Player();
-  private gear: DriveGear = 'H';
+  private gear: DriveGear = 'D';
   private walking = false;
   private sitting = false;
   private seatExit = new THREE.Vector3();
@@ -134,7 +134,7 @@ export class Game {
   private mouseMoveHandler: ((e: MouseEvent) => void) = () => {};
 
   shiftGear(direction: 1 | -1) {
-    const gears: DriveGear[] = ['R', 'N', 'C', 'H', 'F'];
+    const gears: DriveGear[] = ['R', 'P', 'N', 'D', 'C'];
     const index = gears.indexOf(this.gear);
     this.gear = gears[Math.max(0, Math.min(gears.length - 1, index + direction))];
   }
