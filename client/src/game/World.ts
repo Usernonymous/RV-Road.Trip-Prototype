@@ -30,6 +30,7 @@ export class World {
 
     this.buildGround();
     this.roadCurve = this.buildRoad();
+    this.buildCheckpointGates();
     this.buildScenery();
     this.buildClouds();
   }
@@ -115,6 +116,37 @@ export class World {
       this.scene.add(new THREE.Mesh(rg, rutMat));
     }
     return curve;
+  }
+
+  /** Bright roadside arches make the three automatic progress checkpoints easy to spot. */
+  private buildCheckpointGates() {
+    const postMaterial = new THREE.MeshStandardMaterial({
+      color: 0x36c8c2, roughness: 0.55, metalness: 0.12,
+      emissive: 0x073d3a, emissiveIntensity: 0.35,
+    });
+    const beamMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf3d27a, roughness: 0.65, emissive: 0x4a2c08, emissiveIntensity: 0.18,
+    });
+    const postGeometry = new THREE.BoxGeometry(0.55, 5.2, 0.55);
+    const beamGeometry = new THREE.BoxGeometry(10.2, 0.55, 0.65);
+    for (const t of [0.25, 0.5, 0.75]) {
+      const point = this.roadCurve.getPointAt(t);
+      const tangent = this.roadCurve.getTangentAt(t);
+      const gate = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(postGeometry, postMaterial);
+        post.position.set(side * (ROAD_HALF_WIDTH + 0.7), 2.6, 0);
+        post.castShadow = true;
+        gate.add(post);
+      }
+      const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+      beam.position.y = 5.2;
+      beam.castShadow = true;
+      gate.add(beam);
+      gate.position.set(point.x, point.y, point.z);
+      gate.rotation.y = Math.atan2(tangent.x, tangent.z);
+      this.scene.add(gate);
+    }
   }
 
   private addObstacle(x: number, z: number, w: number, d: number) {
