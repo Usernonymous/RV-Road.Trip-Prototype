@@ -5,9 +5,6 @@
     },
     "github": {
       "enabled": true
-    },
-    "chat_gpt": {
-      "enabled": true
     }
   }
 }
