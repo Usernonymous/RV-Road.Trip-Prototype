@@ -217,7 +217,7 @@ export class Game {
   private placeAtRoadT(t: number) {
     const p = this.world.roadCurve.getPointAt(t);
     const tan = this.world.roadCurve.getTangentAt(t);
-    this.vehicle.position.set(p.x, p.y - 0.16, p.z);
+    this.vehicle.position.set(p.x, p.y + 0.03, p.z);
     this.vehicle.heading = Math.atan2(tan.x, tan.z);
     this.roadPitch = Math.atan2(tan.y, Math.hypot(tan.x, tan.z));
     this.vehicle.velocity.set(0, 0, 0);
@@ -290,7 +290,7 @@ export class Game {
     }
     this.tripProgress = nearestT;
     // Soft suspension travel filters tiny height changes between route samples.
-    this.vehicle.position.y = THREE.MathUtils.damp(this.vehicle.position.y, nearestY - 0.16, 5.2, dt);
+    this.vehicle.position.y = THREE.MathUtils.damp(this.vehicle.position.y, nearestY + 0.03, 9.0, dt);
     const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
     const targetPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
     // Estimate cornering bank from the route's changing tangent. The body follows
@@ -299,7 +299,7 @@ export class Game {
     const after = this.world.roadCurve.getTangentAt(Math.min(1, nearestT + 0.002));
     const turn = before.x * after.z - before.z * after.x;
     const targetRoll = THREE.MathUtils.clamp(-turn * 2.8, -0.16, 0.16);
-    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 2.8, dt);
+    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 8.0, dt);
     this.roadRoll = THREE.MathUtils.damp(this.roadRoll, targetRoll, 3.2, dt);
     this.bodyRoll = THREE.MathUtils.damp(this.bodyRoll, this.roadRoll, 4.5, dt);
     // Save progress at quarter-route checkpoint gates; respawns never restart the whole trip.
