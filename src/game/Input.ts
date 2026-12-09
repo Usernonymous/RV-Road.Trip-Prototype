@@ -1,4 +1,4 @@
-export type CabinControls = 'accelerate' | 'brake' | 'left' | 'right' | 'handbrake';
+export type CabinControls = 'accelerate' | 'brake' | 'left' | 'right' | 'handbrake' | 'sprint';
 
 /** Keyboard state for the RV. Keys are read on demand in the fixed update. */
 export class Input {
@@ -56,6 +56,8 @@ export class Input {
         return this.keys.has('KeyD') || this.keys.has('ArrowRight');
       case 'handbrake':
         return this.keys.has('Space');
+      case 'sprint':
+        return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     }
   }
 }

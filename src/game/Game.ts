@@ -249,8 +249,8 @@ export class Game {
       this.lookY = 0;
       const forward = (this.input.held('accelerate') ? 1 : 0) - (this.input.held('brake') ? 1 : 0);
       const strafe = (this.input.held('left') ? 1 : 0) - (this.input.held('right') ? 1 : 0);
-      this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw,
-        (x, z) => this.world.getGroundHeight(x, z));
+        this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw,
+          (x, z) => this.world.getGroundHeight(x, z), this.input.held('sprint'));
       }
       return;
     }

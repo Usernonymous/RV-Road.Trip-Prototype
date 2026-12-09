@@ -14,7 +14,7 @@ const MAX_REVERSE = 8;
 const DRAG = 0.012; // quadratic coefficient (terminal speed ~122 km/h under full throttle)
 const ROLL = 0.9; // constant rolling resistance
 const OFFROAD_DRAG = 1.3; // extra resistance off the pavement
-const STEER_RATE = 2.4; // rad/s at low speed
+const STEER_RATE = 1.65; // steering input range; actual yaw rate is speed-limited
 const GRIP = 6.5; // how quickly velocity aligns to facing
 
 export type DriveGear = 'R' | 'N' | 'C' | 'H' | 'F';
@@ -101,22 +101,27 @@ export class Vehicle {
     if (handbrake) this.velocity.multiplyScalar(1 - Math.min(3.5 * dt, 0.95));
 
     // Steering: speed-sensitive
-    const speedFactor = 1 / (1 + sp * 0.055);
+    const speedFactor = 1 / (1 + sp * 0.075);
     const targetSteer = steerInput * settings.steering * speedFactor;
-    this.steerAngle += (targetSteer - this.steerAngle) * Math.min(10 * dt, 1);
+    this.steerAngle += (targetSteer - this.steerAngle) * Math.min(7 * dt, 1);
 
-    if (sp > 0.3) {
-      const turn = this.steerAngle * (fwd >= 0 ? 1 : -1) * Math.min(sp / 4, 1.6);
-      this.heading += turn * dt;
+    // Keep yaw changes gradual: steering is strongest at road speed, but never
+    // snaps the RV around from a quick key tap at low speed.
+    if (sp > 0.8) {
+      const speedSteer = Math.min(sp / 10, 1);
+      const turnRate = this.steerAngle * (0.12 + speedSteer * 0.48);
+      this.heading += turnRate * (fwd >= 0 ? 1 : -1) * dt;
     }
 
-    // Grip: align velocity with the new heading
+    // Grip: use a fresh basis after turning so lateral velocity is measured
+    // against the RV's current heading, not the heading from the prior frame.
     const newForward = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
+    const newRight = new THREE.Vector3(newForward.z, 0, -newForward.x);
     const grip = handbrake ? settings.grip * 0.25 : settings.grip;
     const fwdComponent = this.velocity.dot(newForward);
-    const latComponent = this.velocity.dot(right);
+    const latComponent = this.velocity.dot(newRight);
     const latDamped = latComponent * Math.exp(-grip * dt);
-    this.velocity.copy(newForward).multiplyScalar(fwdComponent).addScaledVector(right, latDamped);
+    this.velocity.copy(newForward).multiplyScalar(fwdComponent).addScaledVector(newRight, latDamped);
 
     // Integrate position
     this.position.addScaledVector(this.velocity, dt);

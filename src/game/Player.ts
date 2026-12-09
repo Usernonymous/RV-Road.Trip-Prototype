@@ -11,6 +11,7 @@ export class Player {
   private legs: THREE.Group[] = [];
   private arms: THREE.Group[] = [];
   private walkClock = 0;
+  private facingYaw = 0;
 
   constructor() {
     const shirt = new THREE.MeshStandardMaterial({color:0x2d78a8,roughness:0.88});
@@ -47,23 +48,30 @@ export class Player {
   }
 
   teleport(position:THREE.Vector3){
-    this.position.copy(position);this.velocity.set(0,0,0);this.verticalSpeed=0;this.grounded=true;this.sync();
+    this.position.copy(position);this.velocity.set(0,0,0);this.verticalSpeed=0;this.grounded=true;this.facingYaw=this.root.rotation.y;this.sync();
   }
 
-  update(dt:number,forwardInput:number,strafeInput:number,jump:boolean,yaw:number,groundHeightAt:(x:number,z:number)=>number){
+  update(dt:number,forwardInput:number,strafeInput:number,jump:boolean,yaw:number,groundHeightAt:(x:number,z:number)=>number,sprinting=false){
     const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
     const right=new THREE.Vector3(forward.z,0,-forward.x);
     const wish=forward.multiplyScalar(forwardInput).addScaledVector(right,strafeInput);
     if(wish.lengthSq()>1)wish.normalize();
-    const target=wish.multiplyScalar(6.2);
-    this.velocity.x+=(target.x-this.velocity.x)*Math.min(12*dt,1);
-    this.velocity.z+=(target.z-this.velocity.z)*Math.min(12*dt,1);
+    const movingInput=wish.lengthSq()>0.001;
+    const target=wish.multiplyScalar(sprinting ? 8.2 : 6.0);
+    const response=movingInput ? 13 : 9;
+    this.velocity.x+=(target.x-this.velocity.x)*Math.min(response*dt,1);
+    this.velocity.z+=(target.z-this.velocity.z)*Math.min(response*dt,1);
     if(jump&&this.grounded){this.verticalSpeed=7.2;this.grounded=false;}
     this.verticalSpeed-=19*dt;
     this.position.x+=this.velocity.x*dt;this.position.z+=this.velocity.z*dt;this.position.y+=this.verticalSpeed*dt;
     const ground=groundHeightAt(this.position.x,this.position.z);
     if(this.position.y<=ground){this.position.y=ground;this.verticalSpeed=0;this.grounded=true;}
-    this.root.rotation.y=yaw;
+    if(movingInput){
+      const desiredYaw=Math.atan2(this.velocity.x,this.velocity.z);
+      const delta=Math.atan2(Math.sin(desiredYaw-this.facingYaw),Math.cos(desiredYaw-this.facingYaw));
+      this.facingYaw+=delta*Math.min(12*dt,1);
+    }
+    this.root.rotation.y=this.facingYaw;
     const moving=Math.hypot(this.velocity.x,this.velocity.z)>0.5;
     if(moving)this.walkClock+=dt*10;
     this.legs[0].rotation.x=moving?Math.sin(this.walkClock)*0.55:0;
