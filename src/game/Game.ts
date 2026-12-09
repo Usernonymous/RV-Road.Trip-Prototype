@@ -29,6 +29,7 @@ export class Game {
   private walking = false;
   private walkYaw = 0;
   private walkPitch = 0.18;
+  private roadPitch = 0;
   private lookX = 0;
   private lookY = 0;
   private cameraRig: CameraRig;
@@ -58,7 +59,7 @@ export class Game {
     this.walking = false;
     this.player.root.visible = false;
     this.rv.root.position.copy(this.vehicle.position);
-    this.rv.root.rotation.y = this.vehicle.heading;
+    this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, 0);
     this.cameraRig.snap(this.rv.root); // camera starts behind the RV, not at origin
 
     this.input.onToggleCamera = () => this.cameraRig.toggle();
@@ -132,7 +133,9 @@ export class Game {
     if (!this.walking) {
       this.vehicle.velocity.set(0, 0, 0);
       const offset = new THREE.Vector3(-3.8, 0, -0.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.vehicle.heading);
-      this.player.teleport(this.vehicle.position.clone().add(offset));
+      const spawn = this.vehicle.position.clone().add(offset);
+      spawn.y = this.world.getGroundHeight(spawn.x, spawn.z);
+      this.player.teleport(spawn);
       this.player.root.visible = true;
       this.walking = true;
       this.walkYaw = this.vehicle.heading;
@@ -152,7 +155,7 @@ export class Game {
   private placeAtStart() {
     const p = this.world.roadCurve.getPointAt(0);
     const tan = this.world.roadCurve.getTangentAt(0);
-    this.vehicle.position.set(p.x, 0, p.z);
+    this.vehicle.position.set(p.x, p.y - 0.16, p.z);
     this.vehicle.heading = Math.atan2(tan.x, tan.z);
     this.vehicle.velocity.set(0, 0, 0);
   }
@@ -195,7 +198,8 @@ export class Game {
       this.lookY = 0;
       const forward = (this.input.held('accelerate') ? 1 : 0) - (this.input.held('brake') ? 1 : 0);
       const strafe = (this.input.held('right') ? 1 : 0) - (this.input.held('left') ? 1 : 0);
-      this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw);
+      const floor = this.world.getGroundHeight(this.player.position.x, this.player.position.z);
+      this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw, floor);
       return;
     }
     const throttle = this.input.held('accelerate') ? 1 : 0;
@@ -206,12 +210,22 @@ export class Game {
       dt, throttle, brake, steer, handbrake, this.gear,
       this.world.obstacles, ROAD_HALF_WIDTH, this.world.roadCurve
     );
+    let best = Infinity, nearestT = 0, nearestY = 0;
+    for (let i = 0; i <= 500; i++) {
+      const t = i / 500, point = this.world.roadCurve.getPointAt(t);
+      const dx = point.x - this.vehicle.position.x, dz = point.z - this.vehicle.position.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < best) { best = d2; nearestT = t; nearestY = point.y; }
+    }
+    this.vehicle.position.y = nearestY - 0.16;
+    const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
+    this.roadPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
   }
 
   private renderFrame(dt: number) {
     const v = this.vehicle;
     this.rv.root.position.copy(v.position);
-    this.rv.root.rotation.y = v.heading;
+    this.rv.root.rotation.set(-this.roadPitch, v.heading, 0);
     this.rv.root.updateMatrixWorld(true);
     this.rv.animate(Math.abs(v.velocity.length()), v.steerAngle, dt);
     // keep the shadow camera around the RV instead of the world origin

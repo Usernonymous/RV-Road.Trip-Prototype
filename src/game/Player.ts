@@ -41,7 +41,7 @@ export class Player {
     this.sync();
   }
 
-  update(dt: number, forwardInput: number, strafeInput: number, jump: boolean, yaw: number) {
+  update(dt: number, forwardInput: number, strafeInput: number, jump: boolean, yaw: number, groundHeight: number) {
     const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const right = new THREE.Vector3(forward.z, 0, -forward.x);
     const wish = forward.multiplyScalar(forwardInput).addScaledVector(right, strafeInput);
@@ -58,8 +58,8 @@ export class Player {
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
     this.position.y += this.verticalSpeed * dt;
-    if (this.position.y <= 0) {
-      this.position.y = 0;
+    if (this.position.y <= groundHeight) {
+      this.position.y = groundHeight;
       this.verticalSpeed = 0;
       this.grounded = true;
     }
