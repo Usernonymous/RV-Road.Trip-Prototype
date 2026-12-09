@@ -157,13 +157,14 @@ export class Game {
     const tan = this.world.roadCurve.getTangentAt(0);
     this.vehicle.position.set(p.x, p.y - 0.16, p.z);
     this.vehicle.heading = Math.atan2(tan.x, tan.z);
+    this.roadPitch = Math.atan2(tan.y, Math.hypot(tan.x, tan.z));
     this.vehicle.velocity.set(0, 0, 0);
   }
 
   reset() {
     this.placeAtStart();
     this.rv.root.position.copy(this.vehicle.position);
-    this.rv.root.rotation.y = this.vehicle.heading;
+    this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, 0);
     this.rv.root.updateMatrixWorld(true);
     this.cameraRig.snap(this.rv.root);
   }
@@ -198,8 +199,8 @@ export class Game {
       this.lookY = 0;
       const forward = (this.input.held('accelerate') ? 1 : 0) - (this.input.held('brake') ? 1 : 0);
       const strafe = (this.input.held('right') ? 1 : 0) - (this.input.held('left') ? 1 : 0);
-      const floor = this.world.getGroundHeight(this.player.position.x, this.player.position.z);
-      this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw, floor);
+      this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw,
+        (x, z) => this.world.getGroundHeight(x, z));
       return;
     }
     const throttle = this.input.held('accelerate') ? 1 : 0;
