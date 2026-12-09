@@ -57,6 +57,8 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
 
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.1, 900);
     this.cameraRig = new CameraRig(this.camera);
@@ -287,7 +289,8 @@ export class Game {
       if (d2 < best) { best = d2; nearestT = t; nearestY = point.y; }
     }
     this.tripProgress = nearestT;
-    this.vehicle.position.y = nearestY - 0.16;
+    // Soft suspension travel filters tiny height changes between route samples.
+    this.vehicle.position.y = THREE.MathUtils.damp(this.vehicle.position.y, nearestY - 0.16, 5.2, dt);
     const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
     const targetPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
     // Estimate cornering bank from the route's changing tangent. The body follows
