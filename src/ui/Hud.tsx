@@ -20,11 +20,12 @@ export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
   const needle = Math.min(speedKmh / 160, 1);
   const angle = -120 + needle * 240;
   const gearNames: Record<DriveGear, string> = {
-    R: 'REVERSE', N: 'NEUTRAL', C: 'CLIMB', H: 'CRUISE', F: 'SPORT',
+    R: 'REVERSE', P: 'PARK', N: 'NEUTRAL', D: 'DRIVE', C: 'CRUISE',
   };
   const gearColor = gear === 'R' ? 'bg-orange-300 text-slate-950'
-    : gear === 'F' ? 'bg-cyan-300 text-slate-950'
+     : gear === 'P' ? 'bg-slate-300 text-slate-950'
     : gear === 'C' ? 'bg-lime-300 text-slate-950'
+    : gear === 'D' ? 'bg-cyan-300 text-slate-950'
     : 'bg-white text-slate-950';
 
   return (
@@ -49,7 +50,7 @@ export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
           <span className="pb-1 text-xs font-extrabold tracking-wide">{gearNames[gear]}</span>
         </div>
         <div className="flex gap-1.5">
-          {(['R', 'N', 'C', 'H', 'F'] as DriveGear[]).map((g) => (
+          {(['R', 'P', 'N', 'D', 'C'] as DriveGear[]).map((g) => (
             <div key={g} className={`flex h-7 w-8 items-center justify-center rounded-lg border border-white/15 text-xs font-black ${g === gear ? gearColor + ' shadow-[0_0_12px_rgba(163,230,53,0.4)]' : 'bg-white/10 text-white/55'}`}>
               {g}
             </div>
