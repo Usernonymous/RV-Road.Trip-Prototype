@@ -7,13 +7,14 @@ interface HudProps {
   firstPerson: boolean;
   walking: boolean;
   nearVehicle: boolean;
+  tripProgress: number;
   onShiftUp: () => void;
   onShiftDown: () => void;
   onToggleSeat: () => void;
 }
 
 export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
-  { speedKmh, gear, firstPerson, walking, nearVehicle, onShiftUp, onShiftDown, onToggleSeat },
+  { speedKmh, gear, firstPerson, walking, nearVehicle, tripProgress, onShiftUp, onShiftDown, onToggleSeat },
   _ref
 ) {
   const needle = Math.min(speedKmh / 160, 1);
@@ -28,6 +29,17 @@ export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
 
   return (
     <>
+      <div className="pointer-events-none absolute left-1/2 top-4 w-56 -translate-x-1/2 rounded-xl border border-white/20 bg-slate-950/80 px-4 py-2.5 text-white shadow-xl backdrop-blur">
+        <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-white/65">
+          <span>Road trip</span>
+          <span className="tabular-nums text-white">{Math.round(tripProgress * 100)}%</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-white/15">
+          <div className="h-full rounded-full bg-emerald-400 transition-[width] duration-300" style={{ width: (Math.round(tripProgress * 100) + '%') }} />
+        </div>
+        <div className="mt-1 text-center text-[9px] font-semibold tracking-wider text-white/45">NEXT CHECKPOINT {Math.min(3, Math.floor(tripProgress * 4) + 1)}</div>
+      </div>
+
       <div className="pointer-events-none absolute left-4 top-4 flex select-none flex-col gap-2 rounded-xl border border-white/20 bg-slate-950/85 p-3 text-white shadow-xl backdrop-blur">
         <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">Transmission</div>
         <div className="flex items-end gap-2">

@@ -14,6 +14,7 @@ export interface HudSnapshot {
   firstPerson: boolean;
   walking: boolean;
   nearVehicle: boolean;
+  tripProgress: number;
 }
 
 const FIXED_DT = 1 / 60;
@@ -34,6 +35,7 @@ export class Game {
   private roadPitch = 0;
   private checkpointIndex = 0;
   private checkpointT = 0;
+  private tripProgress = 0;
   private lookX = 0;
   private lookY = 0;
   private cameraRig: CameraRig;
@@ -267,6 +269,7 @@ export class Game {
       const d2 = dx * dx + dz * dz;
       if (d2 < best) { best = d2; nearestT = t; nearestY = point.y; }
     }
+    this.tripProgress = nearestT;
     this.vehicle.position.y = nearestY - 0.16;
     const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
     const targetPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
@@ -310,6 +313,7 @@ export class Game {
         firstPerson: this.cameraRig.mode === 'first',
         walking: this.walking,
         nearVehicle: this.walking && this.player.position.distanceTo(this.vehicle.position) <= 10,
+        tripProgress: this.tripProgress,
       });
     }
 

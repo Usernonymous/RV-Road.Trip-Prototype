@@ -3,7 +3,7 @@ import { Game, type HudSnapshot } from '@/game/Game';
 import { Hud } from '@/ui/Hud';
 
 const initialHud: HudSnapshot = {
-  speedKmh: 0, gear: 'H', firstPerson: false, walking: false, nearVehicle: false,
+  speedKmh: 0, gear: 'H', firstPerson: false, walking: false, nearVehicle: false, tripProgress: 0,
 };
 
 export default function App() {
