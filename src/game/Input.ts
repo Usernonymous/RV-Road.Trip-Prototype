@@ -13,7 +13,7 @@ export class Input {
     if (e.repeat) return;
     const code = e.code;
     this.keys.add(code);
-    if (code === 'KeyC') this.onToggleCamera?.();
+    if (code === 'KeyV') this.onToggleCamera?.();
     if (code === 'KeyQ') this.onGearUp?.();
     if (code === 'KeyE') this.onGearDown?.();
     if (code === 'KeyF') this.onToggleSeat?.();
