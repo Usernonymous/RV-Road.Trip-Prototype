@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 
-/**
- * Detailed prototype motorhome assembled from modular primitives. The visual root is `root`
- * (used by the cameras); the physics body is positioned separately and the
- * root follows it in Vehicle.update.
- */
+/** Larger family motorhome with a visible, furnished cabin and warm tan/blue/orange livery. */
 export class RVModel {
   root = new THREE.Group();
   private wheels: THREE.Mesh[] = [];
@@ -12,123 +8,149 @@ export class RVModel {
   private steeringWheel: THREE.Group;
 
   constructor() {
-    const paint = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.35, metalness: 0.05 });
-    const accent = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
-    const glass = new THREE.MeshStandardMaterial({
-      color: 0x9fd8ef,
-      roughness: 0.08,
-      metalness: 0.2,
-      transparent: true,
-      opacity: 0.75,
-    });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6 });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.25, metalness: 0.7 });
-    const tire = new THREE.MeshStandardMaterial({ color: 0x1c1f26, roughness: 0.9 });
-    const rim = new THREE.MeshStandardMaterial({ color: 0xe8eaee, roughness: 0.3, metalness: 0.5 });
-
-    const box = (
-      w: number, h: number, d: number, mat: THREE.Material,
-      x = 0, y = 0, z = 0
-    ) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      this.root.add(m);
-      return m;
+    const tan = new THREE.MeshStandardMaterial({color:0xd8c09a,roughness:0.48});
+    const cream = new THREE.MeshStandardMaterial({color:0xf0e5d2,roughness:0.55});
+    const blue = new THREE.MeshStandardMaterial({color:0x246b9c,roughness:0.38,metalness:0.08});
+    const orange = new THREE.MeshStandardMaterial({color:0xe97832,roughness:0.45});
+    const glass = new THREE.MeshStandardMaterial({color:0x8cc9df,roughness:0.12,metalness:0.12,transparent:true,opacity:0.42});
+    const dark = new THREE.MeshStandardMaterial({color:0x26313a,roughness:0.7});
+    const wood = new THREE.MeshStandardMaterial({color:0xb98554,roughness:0.82});
+    const cushion = new THREE.MeshStandardMaterial({color:0x3c7893,roughness:0.9});
+    const white = new THREE.MeshStandardMaterial({color:0xf5f1e8,roughness:0.85});
+    const metal = new THREE.MeshStandardMaterial({color:0xb7c1c6,metalness:0.65,roughness:0.28});
+    const tire = new THREE.MeshStandardMaterial({color:0x191c20,roughness:0.95});
+    const rim = new THREE.MeshStandardMaterial({color:0xcbd2d4,metalness:0.65,roughness:0.3});
+    const box=(w:number,h:number,d:number,mat:THREE.Material,x=0,y=0,z=0,parent:THREE.Object3D=this.root)=>{
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+    };
+    const cylinder=(r:number,h:number,mat:THREE.Material,x:number,y:number,z:number)=>{
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16),mat);m.position.set(x,y,z);m.castShadow=true;this.root.add(m);return m;
     };
 
-    // Main coach body
-    box(3.05, 2.55, 9.0, paint, 0, 1.82, 0);
-    // Orange skirt along the bottom
-    box(3.1, 0.42, 9.05, accent, 0, 0.62, 0);
-    // Cab
-    box(2.95, 1.35, 2.15, paint, 0, 1.48, 5.35);
-    // Windshield
-    const windshield = box(2.72, 1.02, 0.12, glass, 0, 1.92, 6.35);
-    windshield.rotation.x = -0.13;
-    // Side windows
-    box(0.1, 0.92, 1.25, glass, -1.54, 2.0, 5.05);
-    box(0.1, 0.92, 1.25, glass, 1.54, 2.0, 5.05);
-    // Living-area windows
-    box(0.1, 0.88, 1.65, glass, -1.54, 2.18, 1.45);
-    box(0.1, 0.88, 1.65, glass, 1.54, 2.18, 1.45);
-    box(0.1, 0.88, 1.65, glass, -1.54, 2.18, -1.45);
-    box(0.1, 0.88, 1.65, glass, 1.54, 2.18, -1.45);
-    // Roof cap + marker lights
-    box(2.85, 0.22, 8.0, accent, 0, 3.22, -0.25);
-    const markerMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe9a0, emissiveIntensity: 0.6 });
-    for (const x of [-0.8, -0.4, 0.4, 0.8]) {
-      box(0.14, 0.12, 0.14, markerMat, x * 1.15, 3.36, 4.25);
+    // Main coach shell: open window bands make the interior readable from outside.
+    box(4.25,0.42,13.4,tan,0,0.48,0); // chassis
+    box(4.05,1.18,13.1,cream,0,1.22,0); // lower body
+    box(4.05,0.48,13.1,tan,0,2.08,0); // upper wall band
+    box(4.05,0.20,13.1,blue,0,2.43,0); // roofline stripe
+    box(3.95,0.22,13.0,cream,0,3.16,-0.05); // roof cap
+    box(4.08,0.28,13.15,orange,0,0.62,0);
+    // Front cab / sloped nose
+    box(3.95,1.5,2.45,tan,0,1.6,7.05);
+    const windshield=box(3.35,1.08,0.12,glass,0,2.28,8.28);windshield.rotation.x=-0.14;
+    box(3.9,0.28,0.38,dark,0,0.66,8.34);
+    box(0.65,0.35,0.12,white,-1.35,1.0,8.42);box(0.65,0.35,0.12,white,1.35,1.0,8.42);
+    box(3.9,0.28,0.38,dark,0,0.66,-6.72);
+    // Side window openings with broad blue frames; transparent glass keeps furnishings visible.
+    for(const side of [-1,1]){
+      box(0.12,0.12,11.7,blue,side*2.04,2.84,0);
+      for(const z of [-4.3,-1.5,1.5,4.3]){
+        box(0.10,0.95,2.25,glass,side*2.035,2.76,z);
+        box(0.16,0.09,2.35,blue,side*2.06,3.27,z);
+        box(0.16,0.09,2.35,blue,side*2.06,2.25,z);
+      }
+      box(0.14,1.1,0.12,blue,side*2.06,2.75,-2.9);
+      box(0.14,1.1,0.12,blue,side*2.06,2.75,2.9);
     }
-    // Rear ladder
-    for (const x of [-0.55, 0.55]) box(0.07, 2.35, 0.07, chrome, x * 1.35, 1.95, -4.62);
-    for (const y of [0.95, 1.45, 1.95, 2.45]) box(1.5, 0.06, 0.06, chrome, 0, y * 1.15, -4.62);
-
-    // Awning over the left living window
-    const awning = box(1.3, 0.06, 2.0, new THREE.MeshStandardMaterial({ color: 0x3ba7e0, roughness: 0.5 }), -2.05, 3.0, 1.45);
-    awning.rotation.z = 0.28;
-
-    // Headlights & bumpers
-    box(3.12, 0.36, 0.3, dark, 0, 0.68, 6.58);
-    const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff8dd, emissive: 0xfff2b0, emissiveIntensity: 0.9 });
-    box(0.48, 0.3, 0.12, lampMat, -1.05, 1.12, 6.55);
-    box(0.48, 0.3, 0.12, lampMat, 1.05, 1.12, 6.55);
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xd23c3c, emissive: 0xa02020, emissiveIntensity: 0.7 });
-    box(0.48, 0.28, 0.1, tailMat, -1.05, 1.15, -4.58);
-    box(0.48, 0.28, 0.1, tailMat, 1.05, 1.15, -4.58);
-
-    // Interior: dashboard + steering wheel (visible in first person)
-    box(2.65, 0.34, 0.9, dark, 0, 1.68, 5.48);
-    this.steeringWheel = new THREE.Group();
-    this.steeringWheel.position.set(0.48, 1.9, 5.15);
-    this.steeringWheel.rotation.x = Math.PI / 2 - 0.45;
-    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 12, 28), dark);
-    this.steeringWheel.add(wheelRim);
-    this.root.add(this.steeringWheel);
-    // simple driver seat
-    box(0.82, 0.18, 0.82, accent, 0.48, 1.18, 4.72);
-    box(0.82, 0.92, 0.18, accent, 0.48, 1.62, 4.48);
-
-    // Wheels: front pair steers, all roll
-    const wheelGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.46, 24);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const rimGeo = new THREE.CylinderGeometry(0.39, 0.39, 0.48, 16);
-    rimGeo.rotateZ(Math.PI / 2);
-    for (const [x, z, front] of [
-      [-1.48, 3.65, true],
-      [1.48, 3.65, true],
-      [-1.48, -3.05, false],
-      [1.48, -3.05, false],
-    ] as const) {
-      const steer = new THREE.Group();
-      steer.position.set(x, 0.68, z);
-      const wheel = new THREE.Mesh(wheelGeo, tire);
-      wheel.castShadow = true;
-      const hub = new THREE.Mesh(rimGeo, rim);
-      wheel.add(hub);
-      steer.add(wheel);
-      this.root.add(steer);
-      this.steerWheels.push(steer);
-      this.wheels.push(wheel);
-      if (!front) {
-        const rear = new THREE.Mesh(wheelGeo, tire);
-        rear.position.set(x, 0.68, z - 1.25);
-        rear.castShadow = true;
-        this.root.add(rear);
-        this.wheels.push(rear);
+    // Rear wall and front bulkhead, leaving a clear central aisle.
+    box(3.9,2.35,0.16,tan,0,1.72,-6.55);
+    box(0.12,2.3,0.15,cream,-1.95,1.7,5.65);
+    box(0.12,2.3,0.15,cream,1.95,1.7,5.65);
+    // Side lower panels / wheel arches.
+    for(const side of [-1,1]){
+      box(0.12,0.62,13.0,tan,side*2.04,0.86,0);
+      for(const z of [-4.2,4.1]){
+        const arch=new THREE.Mesh(new THREE.TorusGeometry(0.92,0.13,8,24,Math.PI),dark);
+        arch.position.set(side*2.08,0.74,z);arch.rotation.z=Math.PI;this.root.add(arch);
       }
     }
 
-    this.root.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.receiveShadow = true;
-    });
+    // Living area floor and aisle.
+    box(3.82,0.12,10.8,wood,0,0.78,-0.25);
+    // Rear four bunks: two stacked on each side, with ladders and safety rails.
+    for(const side of [-1,1]){
+      for(const level of [1.35,2.35]){
+        box(1.48,0.18,2.25,wood,side*1.12,level,-4.65);
+        box(1.38,0.16,2.12,cushion,side*1.12,level+0.16,-4.65);
+        box(1.42,0.08,0.12,white,side*1.12,level+0.35,-3.55);
+        box(1.5,0.08,2.25,metal,side*1.12,level+0.5,-4.65);
+      }
+    }
+    for(const x of [-0.35,0.35]){
+      box(0.07,1.9,0.07,metal,x,1.6,-3.15);
+      for(const y of [0.8,1.15,1.5,1.85,2.2])box(0.78,0.06,0.06,metal,0,y,-3.15);
+    }
+
+    // Compact bathroom at rear-left: shower tray, toilet and tiny sink.
+    box(1.55,0.12,1.75,white,-1.12,0.86,-1.65);
+    box(1.45,1.65,0.08,cream,-1.12,1.65,-2.48);
+    cylinder(0.31,0.28,white,-1.18,1.02,-1.78);
+    const toiletSeat=new THREE.Mesh(new THREE.TorusGeometry(0.25,0.045,8,18),white);
+    toiletSeat.rotation.x=Math.PI/2;toiletSeat.position.set(-1.18,1.18,-1.78);this.root.add(toiletSeat);
+    box(0.58,0.12,0.46,white,-1.52,1.15,-0.72);
+    box(0.48,0.38,0.4,cream,-1.52,0.91,-0.72);
+    cylinder(0.035,0.22,metal,-1.52,1.31,-0.72);
+
+    // Kitchen opposite bathroom: counter, sink, faucet, cupboards, fridge and portable appliances.
+    box(0.82,0.16,3.05,wood,1.48,1.42,0.72);
+    box(0.78,0.72,2.95,cream,1.48,1.02,0.72);
+    box(0.5,0.06,0.68,metal,1.42,1.54,0.05);
+    box(0.09,0.32,0.09,metal,1.42,1.72,-0.24);
+    box(0.48,0.42,0.46,dark,1.48,1.82,1.2); // compact oven
+    box(0.45,0.12,0.42,metal,1.48,2.1,1.2);
+    box(0.7,1.4,0.72,white,1.48,1.55,2.45); // fridge
+    box(0.04,0.52,0.04,metal,1.22,1.55,2.45);
+    for(const z of [-0.1,0.8,1.7])box(0.78,0.42,0.12,blue,1.48,2.55,z);
+
+    // Four-seat dinette and large table.
+    for(const x of [-1.12,1.12]){
+      box(0.72,0.55,0.9,cushion,x,1.08,1.05);
+      box(0.72,0.55,0.9,cushion,x,1.08,3.05);
+      box(0.72,0.9,0.16,blue,x,1.45,0.62);
+      box(0.72,0.9,0.16,blue,x,1.45,3.48);
+    }
+    box(1.65,0.12,1.65,wood,0,1.55,2.05);
+    for(const x of [-0.62,0.62])for(const z of [1.43,2.67])box(0.08,0.72,0.08,metal,x,1.13,z);
+
+    // Two-person cockpit, separate seats, dashboard and steering controls.
+    box(3.75,0.34,0.95,dark,0,1.75,6.15);
+    for(const x of [-0.95,0.95]){
+      box(0.9,0.22,0.9,blue,x,1.1,5.28);
+      box(0.9,1.0,0.2,blue,x,1.62,4.85);
+      box(0.12,0.65,0.12,metal,x-0.28,0.55,5.2);
+      box(0.12,0.65,0.12,metal,x+0.28,0.55,5.2);
+    }
+    this.steeringWheel=new THREE.Group();
+    this.steeringWheel.position.set(0.95,2.02,5.78);
+    this.steeringWheel.rotation.x=Math.PI/2-0.4;
+    this.steeringWheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.34,0.055,12,28),dark));
+    this.root.add(this.steeringWheel);
+    // Mirrors, awning, rooftop AC and exterior trim.
+    for(const side of [-1,1]){
+      box(0.15,0.12,0.95,blue,side*2.18,2.45,7.0);
+      box(0.12,0.55,0.12,dark,side*2.18,2.55,7.0);
+      box(0.9,0.08,3.4,blue,side*2.35,3.0,0.5);
+    }
+    box(1.4,0.42,1.15,white,0,3.48,-1.0);
+    box(3.8,0.08,0.18,orange,0,2.55,0);
+    // Rear ladder.
+    for(const x of [-0.7,0.7])box(0.08,2.1,0.08,metal,x,1.75,-6.72);
+    for(const y of [0.9,1.35,1.8,2.25])box(1.4,0.06,0.06,metal,0,y,-6.72);
+
+    // Six large wheels for a heavy motorhome.
+    const wheelGeo=new THREE.CylinderGeometry(0.82,0.82,0.55,28);wheelGeo.rotateZ(Math.PI/2);
+    const rimGeo=new THREE.CylinderGeometry(0.47,0.47,0.57,20);rimGeo.rotateZ(Math.PI/2);
+    for(const [x,z,front] of [[-2.0,5.35,true],[2.0,5.35,true],[-2.0,-3.8,false],[2.0,-3.8,false],[-2.0,-5.05,false],[2.0,-5.05,false]] as const){
+      const pivot=new THREE.Group();pivot.position.set(x,0.82,z);
+      const wheel=new THREE.Mesh(wheelGeo,tire);wheel.castShadow=true;
+      const hub=new THREE.Mesh(rimGeo,rim);wheel.add(hub);pivot.add(wheel);this.root.add(pivot);
+      this.wheels.push(wheel);this.steerWheels.push(pivot);
+    }
+    this.root.traverse(o=>{if(o instanceof THREE.Mesh)o.receiveShadow=true;});
   }
 
-  /** visual feedback: roll the wheels, turn the steering wheel and front tires */
-  animate(speed: number, steerAngle: number, dt: number) {
-    const spin = speed * dt * 1.9;
-    for (const w of this.wheels) w.rotation.x += spin;
-    for (const s of this.steerWheels) s.rotation.y = steerAngle * 1.15;
-    this.steeringWheel.rotation.z = -steerAngle * 1.6;
+  animate(speed:number,steerAngle:number,dt:number){
+    for(const wheel of this.wheels)wheel.rotation.x+=speed*dt*1.45;
+    for(const pivot of this.steerWheels)pivot.rotation.y=steerAngle*0.8;
+    this.steeringWheel.rotation.z=-steerAngle*1.5;
   }
 }

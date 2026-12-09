@@ -20,8 +20,8 @@ const GRIP = 6.5; // how quickly velocity aligns to facing
 export type DriveGear = 'R' | 'N' | 'C' | 'H' | 'F';
 
 // Collision capsule: two circles along the RV's length, so the box follows heading
-const COLLISION_RADIUS = 1.35;
-const CIRCLE_OFFSET = 1.7; // circle centers at ±offset along forward
+const COLLISION_RADIUS = 1.75;
+const CIRCLE_OFFSET = 4.0; // circle centers at ±offset along forward
 
 // Road samples cached per curve for the off-road check
 const roadCache = new WeakMap<THREE.CatmullRomCurve3, THREE.Vector3[]>();

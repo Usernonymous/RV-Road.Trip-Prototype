@@ -9,6 +9,7 @@ export class World {
   roadCurve: THREE.CatmullRomCurve3;
   obstacles: Obstacle[] = [];
   sun: THREE.DirectionalLight;
+  private roadSamples: THREE.Vector3[] = [];
 
   constructor() {
     this.scene.background = new THREE.Color(0x8ed4f7);
