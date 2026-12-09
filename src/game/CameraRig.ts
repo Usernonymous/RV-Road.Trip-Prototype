@@ -12,6 +12,7 @@ export class CameraRig {
   private camera: THREE.PerspectiveCamera;
   private targetQuat = new THREE.Quaternion();
   private desiredQuat = new THREE.Quaternion();
+  private lookCamera = new THREE.PerspectiveCamera();
   private lookTarget = new THREE.Vector3();
   private initialized = false;
 
@@ -47,14 +48,16 @@ export class CameraRig {
       this.camera.position.lerp(desiredPosition, alpha);
       this.lookTarget.lerp(desiredTarget, 1 - Math.exp(-10 * Math.min(dt, 0.05)));
     }
-    const lookCamera = new THREE.Object3D();
-    lookCamera.position.copy(this.camera.position);
-    lookCamera.lookAt(this.lookTarget);
-    this.desiredQuat.copy(lookCamera.quaternion);
+    // Use a Camera, not a plain Object3D: cameras look down local -Z,
+    // while a generic Object3D's lookAt orientation faces the opposite way.
+    this.lookCamera.position.copy(this.camera.position);
+    this.lookCamera.lookAt(this.lookTarget);
+    this.desiredQuat.copy(this.lookCamera.quaternion);
     this.camera.quaternion.slerp(this.desiredQuat, 1 - Math.exp(-12 * Math.min(dt, 0.05)));
   }
 
   snap(rvRoot: THREE.Object3D) {
+    rvRoot.updateMatrixWorld(true);
     if (this.mode === 'first') {
       this.camera.position.copy(FIRST_LOCAL).applyMatrix4(rvRoot.matrixWorld);
       this.camera.quaternion.copy(rvRoot.getWorldQuaternion(this.targetQuat));

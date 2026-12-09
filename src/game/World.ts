@@ -84,15 +84,9 @@ export class World {
       // one gentle sine-wave road.
       const x = Math.sin(i * 0.39) * 49 + Math.sin(i * 0.17) * 27
         + Math.sin(i * 0.73) * 9 + Math.sin(i * 0.095) * 18;
-      const broadClimb = 13 * Math.sin(t * Math.PI * 5.2)
-        + 8 * Math.sin(t * Math.PI * 10.5 + 0.8);
-      const steepRamps =
-        17 * Math.exp(-Math.pow((t - 0.19) / 0.045, 2))
-        - 21 * Math.exp(-Math.pow((t - 0.31) / 0.04, 2))
-        + 24 * Math.exp(-Math.pow((t - 0.49) / 0.05, 2))
-        - 19 * Math.exp(-Math.pow((t - 0.64) / 0.035, 2))
-        + 20 * Math.exp(-Math.pow((t - 0.79) / 0.05, 2));
-      const roadElevation = this.getGroundHeight(x, z) + broadClimb + steepRamps + 0.2;
+      // Keep the road centerline on the same height function as the terrain.
+      // Extra elevation added only to the road makes it visibly float above hills.
+      const roadElevation = this.getGroundHeight(x, z) + 0.2;
       pts.push(new THREE.Vector3(x, roadElevation, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
