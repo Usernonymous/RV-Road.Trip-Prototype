@@ -76,23 +76,39 @@ export class World {
 
   private buildRoad(): THREE.CatmullRomCurve3 {
     const pts: THREE.Vector3[] = [];
-    const N = 46;
+    const N = 58;
     for (let i = 0; i < N; i++) {
-      const z = i * 42;
-      const x = Math.sin(i * 0.31) * 43 + Math.sin(i * 0.11) * 24 + Math.sin(i * 0.57) * 5;
-      pts.push(new THREE.Vector3(x, this.getGroundHeight(x, z) + 0.16, z));
+      const t = i / (N - 1);
+      const z = i * 34;
+      // Alternating tighter bends create linked left/right corners instead of
+      // one gentle sine-wave road.
+      const x = Math.sin(i * 0.39) * 49 + Math.sin(i * 0.17) * 27
+        + Math.sin(i * 0.73) * 9 + Math.sin(i * 0.095) * 18;
+      const broadClimb = 13 * Math.sin(t * Math.PI * 5.2)
+        + 8 * Math.sin(t * Math.PI * 10.5 + 0.8);
+      const steepRamps =
+        17 * Math.exp(-Math.pow((t - 0.19) / 0.045, 2))
+        - 21 * Math.exp(-Math.pow((t - 0.31) / 0.04, 2))
+        + 24 * Math.exp(-Math.pow((t - 0.49) / 0.05, 2))
+        - 19 * Math.exp(-Math.pow((t - 0.64) / 0.035, 2))
+        + 20 * Math.exp(-Math.pow((t - 0.79) / 0.05, 2));
+      const roadElevation = this.getGroundHeight(x, z) + broadClimb + steepRamps + 0.2;
+      pts.push(new THREE.Vector3(x, roadElevation, z));
     }
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.45);
-    const SEGMENTS = 1100;
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
+    const SEGMENTS = 1400;
     const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
     const up = new THREE.Vector3(0, 1, 0), tangent = new THREE.Vector3();
     const side = new THREE.Vector3(), p = new THREE.Vector3();
     for (let i = 0; i <= SEGMENTS; i++) {
       const t = i / SEGMENTS;
       curve.getPointAt(t, p); curve.getTangentAt(t, tangent);
-      side.crossVectors(up, tangent).normalize().multiplyScalar(ROAD_HALF_WIDTH);
-      positions.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z);
-      uvs.push(0, t * 85, 1, t * 85);
+      side.crossVectors(up, tangent).normalize();
+      // Subtle changing cross-slope gives the road camber and slanted sections.
+      const bank = Math.sin(t * Math.PI * 18) * 0.055 + Math.sin(t * Math.PI * 6) * 0.035;
+      positions.push(p.x - side.x * ROAD_HALF_WIDTH, p.y - side.y * ROAD_HALF_WIDTH - bank * ROAD_HALF_WIDTH, p.z - side.z * ROAD_HALF_WIDTH);
+      positions.push(p.x + side.x * ROAD_HALF_WIDTH, p.y + side.y * ROAD_HALF_WIDTH + bank * ROAD_HALF_WIDTH, p.z + side.z * ROAD_HALF_WIDTH);
+      uvs.push(0, t * 105, 1, t * 105);
     }
     for (let i = 0; i < SEGMENTS; i++) {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
@@ -107,6 +123,22 @@ export class World {
     }));
     road.receiveShadow = true; this.scene.add(road);
 
+    // Shallow creek crossings sit across the road as visible water hazards.
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x55b9d6, roughness: 0.22, metalness: 0.12,
+      transparent: true, opacity: 0.78, side: THREE.DoubleSide
+    });
+    for (const t of [0.235, 0.575, 0.865]) {
+      const point = curve.getPointAt(t);
+      const tangent = curve.getTangentAt(t).normalize();
+      const water = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF_WIDTH * 2.05, 0.045, 7.5), waterMat);
+      water.position.copy(point).add(new THREE.Vector3(0, 0.045, 0));
+      water.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+      water.receiveShadow = true;
+      this.scene.add(water);
+    }
+
+    // Two worn wheel ruts make the road surface read as a travelled dirt track.
     const rutMat = new THREE.MeshStandardMaterial({ color: 0x725333, roughness: 1, side: THREE.DoubleSide });
     for (const offset of [-1.15, 1.15]) {
       const rp: number[] = [], ri: number[] = [];
@@ -114,7 +146,7 @@ export class World {
         const t = i / SEGMENTS;
         curve.getPointAt(t, p); curve.getTangentAt(t, tangent);
         side.crossVectors(up, tangent).normalize();
-        const cx = p.x + side.x * offset, cy = p.y + side.y * offset + 0.018, cz = p.z + side.z * offset;
+        const cx = p.x + side.x * offset, cy = p.y + side.y * offset + 0.035, cz = p.z + side.z * offset;
         rp.push(cx - side.x * 0.13, cy - side.y * 0.13, cz - side.z * 0.13);
         rp.push(cx + side.x * 0.13, cy + side.y * 0.13, cz + side.z * 0.13);
         if (i < SEGMENTS) { const n = i * 2; ri.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); }
@@ -211,6 +243,34 @@ export class World {
       tree.rotation.y = Math.random() * Math.PI * 2;
       this.scene.add(tree);
       this.addObstacle(x, z, 1.4, 1.4);
+    }
+
+    // Fallen timber and boulders sit partly on the shoulder as hazards to steer around.
+    const hazardRockMat = new THREE.MeshStandardMaterial({ color: 0x777d7e, roughness: 1, flatShading: true });
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x765033, roughness: 1 });
+    for (const [t, side, offset] of [[0.14, 1, 3.7], [0.38, -1, 3.5], [0.69, 1, 3.8], [0.93, -1, 3.6]] as Array<[number, number, number]>) {
+      const p = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t);
+      const x = p.x + tan.z * side * offset;
+      const z = p.z - tan.x * side * offset;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), hazardRockMat);
+      rock.position.set(x, this.getGroundHeight(x, z) + 0.72, z);
+      rock.scale.set(1.25, 0.8, 1.15);
+      rock.castShadow = true;
+      this.scene.add(rock);
+      this.addObstacle(x, z, 1.8, 1.8);
+    }
+    for (const [t, side] of [[0.27, -1], [0.52, 1], [0.77, -1]] as Array<[number, number]>) {
+      const p = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t);
+      const x = p.x + tan.z * side * 2.4;
+      const z = p.z - tan.x * side * 2.4;
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 5.2, 8), logMat);
+      log.position.set(x, this.getGroundHeight(x, z) + 0.3, z);
+      log.rotation.set(0, Math.atan2(tan.x, tan.z), Math.PI / 2);
+      log.castShadow = true;
+      this.scene.add(log);
+      this.addObstacle(x, z, 4.8, 0.8);
     }
 
     // Barns and farmhouses near the road

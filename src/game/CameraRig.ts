@@ -2,16 +2,18 @@ import * as THREE from 'three';
 
 export type CameraMode = 'third' | 'first';
 
-// Behind the RV: the model's cab points +z in local space
+// The RV's cab points +Z in local space.
 const THIRD_OFFSET = new THREE.Vector3(0, 8.0, -20.0);
-const FIRST_LOCAL = new THREE.Vector3(0.95, 2.08, 6.25); // driver's seat
+const THIRD_LOOK = new THREE.Vector3(0, 2.1, 5.0);
+const FIRST_LOCAL = new THREE.Vector3(0.95, 2.08, 6.25);
 
-/** Chase camera (smoothed) and driver's-seat first-person camera. */
 export class CameraRig {
   mode: CameraMode = 'third';
   private camera: THREE.PerspectiveCamera;
   private targetQuat = new THREE.Quaternion();
+  private desiredQuat = new THREE.Quaternion();
   private lookTarget = new THREE.Vector3();
+  private initialized = false;
 
   constructor(camera: THREE.PerspectiveCamera) {
     this.camera = camera;
@@ -19,39 +21,48 @@ export class CameraRig {
 
   toggle() {
     this.mode = this.mode === 'third' ? 'first' : 'third';
+    this.initialized = false;
   }
 
-  /** Call every frame with the RV's world transform (body root, not the physics box). */
   update(rvRoot: THREE.Object3D, dt: number) {
-    const pos = new THREE.Vector3();
-    const quat = new THREE.Quaternion();
-
+    const alpha = 1 - Math.exp(-(this.mode === 'first' ? 18 : 7) * Math.min(dt, 0.05));
+    const worldQuat = rvRoot.getWorldQuaternion(this.targetQuat);
     if (this.mode === 'first') {
-      pos.copy(FIRST_LOCAL).applyMatrix4(rvRoot.matrixWorld);
-      quat.copy(rvRoot.getWorldQuaternion(this.targetQuat));
-      this.camera.position.lerp(pos, 1 - Math.exp(-40 * dt));
-      this.camera.quaternion.slerp(quat, 1 - Math.exp(-40 * dt));
-    } else {
-      pos.copy(THIRD_OFFSET).applyMatrix4(rvRoot.matrixWorld);
-      this.camera.position.lerp(pos, 1 - Math.exp(-5 * dt));
-      // Smooth both camera position and look target to avoid tiny road-following jitters.
-      const target = rvRoot.getWorldPosition(new THREE.Vector3());
-      this.lookTarget.lerp(target, 1 - Math.exp(-7 * dt));
-      this.camera.lookAt(this.lookTarget);
+      const pos = FIRST_LOCAL.clone().applyMatrix4(rvRoot.matrixWorld);
+      this.camera.position.lerp(pos, 1 - Math.exp(-22 * Math.min(dt, 0.05)));
+      this.camera.quaternion.slerp(worldQuat, 1 - Math.exp(-18 * Math.min(dt, 0.05)));
+      this.initialized = true;
+      return;
     }
+
+    // Both chase-camera position AND aim are transformed by the RV's full
+    // pitch/yaw/roll, so the horizon follows climbs, drops and banked corners.
+    const desiredPosition = THIRD_OFFSET.clone().applyMatrix4(rvRoot.matrixWorld);
+    const desiredTarget = THIRD_LOOK.clone().applyMatrix4(rvRoot.matrixWorld);
+    if (!this.initialized) {
+      this.camera.position.copy(desiredPosition);
+      this.lookTarget.copy(desiredTarget);
+      this.initialized = true;
+    } else {
+      this.camera.position.lerp(desiredPosition, alpha);
+      this.lookTarget.lerp(desiredTarget, 1 - Math.exp(-10 * Math.min(dt, 0.05)));
+    }
+    const lookCamera = new THREE.Object3D();
+    lookCamera.position.copy(this.camera.position);
+    lookCamera.lookAt(this.lookTarget);
+    this.desiredQuat.copy(lookCamera.quaternion);
+    this.camera.quaternion.slerp(this.desiredQuat, 1 - Math.exp(-12 * Math.min(dt, 0.05)));
   }
 
   snap(rvRoot: THREE.Object3D) {
-    const pos = new THREE.Vector3();
     if (this.mode === 'first') {
-      pos.copy(FIRST_LOCAL).applyMatrix4(rvRoot.matrixWorld);
-      this.camera.position.copy(pos);
+      this.camera.position.copy(FIRST_LOCAL).applyMatrix4(rvRoot.matrixWorld);
       this.camera.quaternion.copy(rvRoot.getWorldQuaternion(this.targetQuat));
     } else {
-      pos.copy(THIRD_OFFSET).applyMatrix4(rvRoot.matrixWorld);
-      this.camera.position.copy(pos);
-      this.lookTarget.copy(rvRoot.getWorldPosition(new THREE.Vector3()));
+      this.camera.position.copy(THIRD_OFFSET).applyMatrix4(rvRoot.matrixWorld);
+      this.lookTarget.copy(THIRD_LOOK).applyMatrix4(rvRoot.matrixWorld);
       this.camera.lookAt(this.lookTarget);
     }
+    this.initialized = true;
   }
 }

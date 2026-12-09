@@ -33,6 +33,8 @@ export class Game {
   private walkYaw = 0;
   private walkPitch = 0.18;
   private roadPitch = 0;
+  private roadRoll = 0;
+  private bodyRoll = 0;
   private checkpointIndex = 0;
   private checkpointT = 0;
   private tripProgress = 0;
@@ -65,7 +67,7 @@ export class Game {
     this.walking = false;
     this.player.root.visible = false;
     this.rv.root.position.copy(this.vehicle.position);
-    this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, 0);
+    this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, this.bodyRoll);
     this.cameraRig.snap(this.rv.root); // camera starts behind the RV, not at origin
 
     this.input.onToggleCamera = () => this.cameraRig.toggle();
@@ -288,7 +290,15 @@ export class Game {
     this.vehicle.position.y = nearestY - 0.16;
     const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
     const targetPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
-    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 5.5, dt);
+    // Estimate cornering bank from the route's changing tangent. The body follows
+    // the road with suspension-like smoothing instead of snapping between samples.
+    const before = this.world.roadCurve.getTangentAt(Math.max(0, nearestT - 0.002));
+    const after = this.world.roadCurve.getTangentAt(Math.min(1, nearestT + 0.002));
+    const turn = before.x * after.z - before.z * after.x;
+    const targetRoll = THREE.MathUtils.clamp(-turn * 2.8, -0.16, 0.16);
+    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 2.8, dt);
+    this.roadRoll = THREE.MathUtils.damp(this.roadRoll, targetRoll, 3.2, dt);
+    this.bodyRoll = THREE.MathUtils.damp(this.bodyRoll, this.roadRoll, 4.5, dt);
     // Save progress at quarter-route checkpoint gates; respawns never restart the whole trip.
     const reachedCheckpoint = Math.min(3, Math.floor(nearestT * 4));
     if (reachedCheckpoint > this.checkpointIndex) {
@@ -300,7 +310,7 @@ export class Game {
   private renderFrame(dt: number) {
     const v = this.vehicle;
     this.rv.root.position.copy(v.position);
-    this.rv.root.rotation.set(-this.roadPitch, v.heading, 0);
+    this.rv.root.rotation.set(-this.roadPitch, v.heading, this.bodyRoll);
     this.rv.root.updateMatrixWorld(true);
     this.rv.animate(Math.abs(v.velocity.length()), v.steerAngle, dt);
     // keep the shadow camera around the RV instead of the world origin
