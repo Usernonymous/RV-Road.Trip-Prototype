@@ -35,7 +35,8 @@ export class World {
   }
 
   getGroundHeight(x: number, z: number): number {
-    return Math.sin(z * 0.0042) * 3.1 + Math.sin(z * 0.0105 + x * 0.012) * 1.05 + Math.sin(x * 0.014) * 1.15;
+    // Broad hills with sharper shoulders create visible climbs, crests and long descents.
+    return Math.sin(z * 0.0031) * 10.5 + Math.sin(z * 0.0072 + x * 0.009) * 2.4 + Math.sin(x * 0.012) * 1.8;
   }
 
   private buildGround() {
@@ -149,8 +150,8 @@ export class World {
     };
 
     // Trees lining both sides, denser with distance from the road
-    for (let i = 0; i < 90; i++) {
-      const t = Math.min(0.98, i / 90 + Math.random() * 0.008);
+    for (let i = 0; i < 280; i++) {
+      const t = Math.min(0.985, i / 280 + Math.random() * 0.003);
       const side = Math.random() < 0.5 ? -1 : 1;
       const dist = 9 + Math.random() * 55;
       const { x, z } = place(t, side, dist);
@@ -165,7 +166,7 @@ export class World {
       leaves.scale.setScalar(s);
       leaves.castShadow = true;
       tree.add(leaves);
-      tree.position.set(x, 0, z);
+      tree.position.set(x, this.getGroundHeight(x, z), z);
       tree.rotation.y = Math.random() * Math.PI * 2;
       this.scene.add(tree);
       this.addObstacle(x, z, 1.4, 1.4);
@@ -197,7 +198,7 @@ export class World {
       );
       door.position.set(0, 1.4, baseD / 2 + 0.05);
       g.add(door);
-      g.position.set(x, 0, z);
+      g.position.set(x, this.getGroundHeight(x, z), z);
       g.rotation.y = Math.atan2(-side * 0.4, 1);
       this.scene.add(g);
       this.addObstacle(x, z, baseW + 1, baseD + 1);
@@ -210,12 +211,12 @@ export class World {
       const t = 0.35 + (i / 40) * 0.14;
       const { x, z } = place(t, -1, 7.5);
       const post = new THREE.Mesh(postGeo, fenceMat);
-      post.position.set(x, 0.55, z);
+      post.position.set(x, this.getGroundHeight(x, z) + 0.55, z);
       post.castShadow = true;
       this.scene.add(post);
       const tan = curve.getTangentAt(t);
       const rail = new THREE.Mesh(railGeo, fenceMat);
-      rail.position.set(x + tan.x * 1.1, 0.85, z + tan.z * 1.1);
+      rail.position.set(x + tan.x * 1.1, this.getGroundHeight(x, z) + 0.85, z + tan.z * 1.1);
       rail.rotation.y = Math.atan2(tan.x, tan.z) + Math.PI / 2;
       this.scene.add(rail);
     }
@@ -227,7 +228,7 @@ export class World {
       const z = 40 + Math.random() * 1720;
       const rock = new THREE.Mesh(leafGeo, rockMat);
       rock.scale.set(0.5 + Math.random(), 0.35 + Math.random() * 0.4, 0.5 + Math.random());
-      rock.position.set(x, 0.2, z);
+      rock.position.set(x, this.getGroundHeight(x, z) + 0.2, z);
       rock.castShadow = true;
       this.scene.add(rock);
       if (rock.scale.x > 0.9) this.addObstacle(x, z, 1.2, 1.2);

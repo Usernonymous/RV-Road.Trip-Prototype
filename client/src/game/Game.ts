@@ -30,6 +30,8 @@ export class Game {
   private walkYaw = 0;
   private walkPitch = 0.18;
   private roadPitch = 0;
+  private checkpointIndex = 0;
+  private checkpointT = 0;
   private lookX = 0;
   private lookY = 0;
   private cameraRig: CameraRig;
@@ -55,7 +57,7 @@ export class Game {
 
     this.world.scene.add(this.rv.root);
     this.world.scene.add(this.player.root);
-    this.placeAtStart();
+    this.placeAtRoadT(0);
     this.walking = false;
     this.player.root.visible = false;
     this.rv.root.position.copy(this.vehicle.position);
@@ -63,7 +65,6 @@ export class Game {
     this.cameraRig.snap(this.rv.root); // camera starts behind the RV, not at origin
 
     this.input.onToggleCamera = () => this.cameraRig.toggle();
-    this.input.onReset = () => this.reset();
     this.input.onGearUp = () => this.shiftGear(1);
     this.input.onGearDown = () => this.shiftGear(-1);
     this.input.onToggleSeat = () => this.toggleSeat();
@@ -152,17 +153,21 @@ export class Game {
     }
   }
 
-  private placeAtStart() {
-    const p = this.world.roadCurve.getPointAt(0);
-    const tan = this.world.roadCurve.getTangentAt(0);
+  private placeAtRoadT(t: number) {
+    const p = this.world.roadCurve.getPointAt(t);
+    const tan = this.world.roadCurve.getTangentAt(t);
     this.vehicle.position.set(p.x, p.y - 0.16, p.z);
     this.vehicle.heading = Math.atan2(tan.x, tan.z);
     this.roadPitch = Math.atan2(tan.y, Math.hypot(tan.x, tan.z));
     this.vehicle.velocity.set(0, 0, 0);
   }
 
+  /** Called by Boxity's respawn lifecycle; returns the RV to its latest checkpoint. */
   reset() {
-    this.placeAtStart();
+    this.placeAtRoadT(this.checkpointT);
+    this.player.root.visible = false;
+    this.walking = false;
+    this.player.teleport(this.vehicle.position.clone());
     this.rv.root.position.copy(this.vehicle.position);
     this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, 0);
     this.rv.root.updateMatrixWorld(true);
@@ -220,7 +225,14 @@ export class Game {
     }
     this.vehicle.position.y = nearestY - 0.16;
     const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
-    this.roadPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
+    const targetPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
+    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 5.5, dt);
+    // Save progress at quarter-route checkpoint gates; respawns never restart the whole trip.
+    const reachedCheckpoint = Math.min(3, Math.floor(nearestT * 4));
+    if (reachedCheckpoint > this.checkpointIndex) {
+      this.checkpointIndex = reachedCheckpoint;
+      this.checkpointT = reachedCheckpoint / 4;
+    }
   }
 
   private renderFrame(dt: number) {

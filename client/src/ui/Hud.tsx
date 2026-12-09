@@ -75,7 +75,7 @@ export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
         <div className="pointer-events-none rounded-full bg-slate-900/70 px-4 py-1.5 text-center text-xs font-medium text-white/90 shadow-lg backdrop-blur">
           {walking
             ? 'WASD move · Mouse look (click game) · Space jump · F enter RV'
-            : `W / ↑ throttle · S / ↓ brake · A / D steer · Q / E gears · C camera (${firstPerson ? 'first-person' : 'third-person'}) · R reset`}
+            : `W / ↑ throttle · S / ↓ brake · A / D steer · Q / E gears · C camera (${firstPerson ? 'first-person' : 'third-person'}) · checkpoints save progress`}
         </div>
       </div>
     </>
