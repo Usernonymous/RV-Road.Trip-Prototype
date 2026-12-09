@@ -4,12 +4,16 @@ import { RVModel } from './RVModel';
 import { Vehicle } from './Vehicle';
 import { CameraRig } from './CameraRig';
 import { Input } from './Input';
+import { Player } from './Player';
+import type { DriveGear } from './Vehicle';
 import { initBoxity, loadingEnd, loadingStep, onRespawnRequest, openPortalMenu } from '@/sdk/boxity';
 
 export interface HudSnapshot {
   speedKmh: number;
-  gear: 'P' | 'D' | 'R';
+  gear: DriveGear;
   firstPerson: boolean;
+  walking: boolean;
+  nearVehicle: boolean;
 }
 
 const FIXED_DT = 1 / 60;
@@ -20,6 +24,13 @@ export class Game {
   private world = new World();
   private rv = new RVModel();
   private vehicle = new Vehicle();
+  private player = new Player();
+  private gear: DriveGear = 'H';
+  private walking = false;
+  private walkYaw = 0;
+  private walkPitch = 0.18;
+  private lookX = 0;
+  private lookY = 0;
   private cameraRig: CameraRig;
   private input = new Input();
   private clock = new THREE.Clock();
@@ -42,13 +53,30 @@ export class Game {
     this.cameraRig = new CameraRig(this.camera);
 
     this.world.scene.add(this.rv.root);
+    this.world.scene.add(this.player.root);
     this.placeAtStart();
+    this.walking = false;
+    this.player.root.visible = false;
     this.rv.root.position.copy(this.vehicle.position);
     this.rv.root.rotation.y = this.vehicle.heading;
     this.cameraRig.snap(this.rv.root); // camera starts behind the RV, not at origin
 
     this.input.onToggleCamera = () => this.cameraRig.toggle();
     this.input.onReset = () => this.reset();
+    this.input.onGearUp = () => this.shiftGear(1);
+    this.input.onGearDown = () => this.shiftGear(-1);
+    this.input.onToggleSeat = () => this.toggleSeat();
+    this.canvasClickHandler = () => {
+      if (this.walking && document.pointerLockElement !== canvas) void canvas.requestPointerLock?.();
+    };
+    this.mouseMoveHandler = (event: MouseEvent) => {
+      if (this.walking && document.pointerLockElement === canvas) {
+        this.lookX += event.movementX;
+        this.lookY += event.movementY;
+      }
+    };
+    canvas.addEventListener('click', this.canvasClickHandler);
+    window.addEventListener('mousemove', this.mouseMoveHandler);
     this.input.attach();
     window.addEventListener('resize', this.onResize);
     this.onResize();
@@ -82,12 +110,44 @@ export class Game {
     this.disposed = true;
     this.running = false;
     this.input.detach();
+    this.renderer.domElement.removeEventListener('click', this.canvasClickHandler);
+    window.removeEventListener('mousemove', this.mouseMoveHandler);
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
     window.removeEventListener('resize', this.onResize);
     if (this.escapeHandler) window.removeEventListener('keydown', this.escapeHandler);
     this.renderer.dispose();
   }
 
   private escapeHandler: ((e: KeyboardEvent) => void) | undefined;
+  private canvasClickHandler: (() => void) = () => {};
+  private mouseMoveHandler: ((e: MouseEvent) => void) = () => {};
+
+  shiftGear(direction: 1 | -1) {
+    const gears: DriveGear[] = ['R', 'N', 'C', 'H', 'F'];
+    const index = gears.indexOf(this.gear);
+    this.gear = gears[Math.max(0, Math.min(gears.length - 1, index + direction))];
+  }
+
+  toggleSeat() {
+    if (!this.walking) {
+      this.vehicle.velocity.set(0, 0, 0);
+      const offset = new THREE.Vector3(-3.8, 0, -0.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.vehicle.heading);
+      this.player.teleport(this.vehicle.position.clone().add(offset));
+      this.player.root.visible = true;
+      this.walking = true;
+      this.walkYaw = this.vehicle.heading;
+      this.walkPitch = 0.18;
+      return;
+    }
+    if (this.player.position.distanceTo(this.vehicle.position) <= 10) {
+      this.walking = false;
+      this.player.root.visible = false;
+      this.vehicle.velocity.set(0, 0, 0);
+      this.rv.root.updateMatrixWorld(true);
+      this.cameraRig.snap(this.rv.root);
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+  }
 
   private placeAtStart() {
     const p = this.world.roadCurve.getPointAt(0);
@@ -128,12 +188,22 @@ export class Game {
   };
 
   private step(dt: number) {
+    if (this.walking) {
+      this.walkYaw -= this.lookX * 0.0025;
+      this.walkPitch = THREE.MathUtils.clamp(this.walkPitch - this.lookY * 0.0018, -0.25, 0.85);
+      this.lookX = 0;
+      this.lookY = 0;
+      const forward = (this.input.held('accelerate') ? 1 : 0) - (this.input.held('brake') ? 1 : 0);
+      const strafe = (this.input.held('right') ? 1 : 0) - (this.input.held('left') ? 1 : 0);
+      this.player.update(dt, forward, strafe, this.input.held('handbrake'), this.walkYaw);
+      return;
+    }
     const throttle = this.input.held('accelerate') ? 1 : 0;
     const brake = this.input.held('brake') ? 1 : 0;
     const steer = (this.input.held('left') ? 1 : 0) - (this.input.held('right') ? 1 : 0);
     const handbrake = this.input.held('handbrake');
     this.vehicle.update(
-      dt, throttle, brake, steer, handbrake,
+      dt, throttle, brake, steer, handbrake, this.gear,
       this.world.obstacles, ROAD_HALF_WIDTH, this.world.roadCurve
     );
   }
@@ -147,7 +217,16 @@ export class Game {
     // keep the shadow camera around the RV instead of the world origin
     this.world.sun.position.set(v.position.x + 60, 90, v.position.z + 40);
     this.world.sun.target.position.copy(v.position);
-    this.cameraRig.update(this.rv.root, dt);
+    if (this.walking) {
+      const target = this.player.position.clone().add(new THREE.Vector3(0, 1.45, 0));
+      const distance = 7.5;
+      const horizontal = Math.cos(this.walkPitch) * distance;
+      const offset = new THREE.Vector3(-Math.sin(this.walkYaw) * horizontal, 2.2 + Math.sin(this.walkPitch) * distance, -Math.cos(this.walkYaw) * horizontal);
+      this.camera.position.lerp(target.clone().add(offset), 1 - Math.exp(-10 * dt));
+      this.camera.lookAt(target);
+    } else {
+      this.cameraRig.update(this.rv.root, dt);
+    }
 
     this.hudTimer += dt;
     if (this.hudTimer > 0.1) {
@@ -156,8 +235,10 @@ export class Game {
       const signed = v.velocity.dot(fwd);
       this.hudCallback({
         speedKmh: Math.abs(signed) * 3.6,
-        gear: signed < -0.3 ? 'R' : signed > 0.3 ? 'D' : 'P',
+        gear: this.gear,
         firstPerson: this.cameraRig.mode === 'first',
+        walking: this.walking,
+        nearVehicle: this.walking && this.player.position.distanceTo(this.vehicle.position) <= 10,
       });
     }
 
