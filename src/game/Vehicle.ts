@@ -17,7 +17,7 @@ const OFFROAD_DRAG = 2.0; // extra resistance off the pavement
 const STEER_RATE = 1.65; // steering input range; actual yaw rate is speed-limited
 const GRIP = 6.5; // how quickly velocity aligns to facing
 
-export type DriveGear = 'R' | 'N' | 'C' | 'H' | 'F';
+export type DriveGear = 'R' | 'P' | 'N' | 'D' | 'C';
 
 // Collision capsule: two circles along the RV's length, so the box follows heading
 const COLLISION_RADIUS = 1.75;
@@ -68,22 +68,33 @@ export class Vehicle {
     }
     const offRoad = Math.sqrt(bestDist) > roadHalfWidth;
     const roadTangent = roadCurve.getTangentAt(nearestRoadT);
-    // Gravity pulls the RV backward on climbs and accelerates it on descents.
-    const gradeGravity = -9.81 * roadTangent.y;
-    this.velocity.addScaledVector(forward, gradeGravity * dt);
+    // Park holds the RV completely still, including on steep grades.
+    if (gear === 'P') {
+      this.velocity.set(0, 0, 0);
+      this.steerAngle += (0 - this.steerAngle) * Math.min(7 * dt, 1);
+      return;
+    }
+
+    // Gravity only affects an RV that is already rolling, preventing unwanted
+    // movement from a complete stop on a hill.
+    const currentForwardSpeed = this.velocity.dot(forward);
+    if (Math.abs(currentForwardSpeed) > 0.35) {
+      const gradeGravity = -9.81 * roadTangent.y;
+      this.velocity.addScaledVector(forward, gradeGravity * dt);
+    }
 
     // Gear-specific drivetrain: reverse, neutral, hill-climb, handling and fast.
     const fwdSpeed = this.velocity.dot(forward);
     const settings = {
       R: { acceleration: REVERSE_ACCEL, maxSpeed: MAX_REVERSE, grip: GRIP, steering: STEER_RATE },
+      P: { acceleration: 0, maxSpeed: 0, grip: GRIP, steering: STEER_RATE },
       N: { acceleration: 0, maxSpeed: Infinity, grip: GRIP, steering: STEER_RATE },
-      C: { acceleration: 19, maxSpeed: 12, grip: 9.5, steering: 2.8 },
-      H: { acceleration: ACCEL, maxSpeed: 25, grip: 7.5, steering: STEER_RATE },
-      F: { acceleration: 12, maxSpeed: 38, grip: 4.8, steering: 2.0 },
+      D: { acceleration: ACCEL, maxSpeed: MAX_SPEED, grip: 7.2, steering: STEER_RATE },
+      C: { acceleration: 11.5, maxSpeed: 28, grip: 8.2, steering: 1.35 },
     }[gear];
     let accel = 0;
     if (gear === 'R' && throttle > 0) accel -= settings.acceleration * throttle;
-    else if (gear !== 'N' && gear !== 'R' && throttle > 0) accel += settings.acceleration * throttle;
+    else if ((gear === 'D' || gear === 'C') && throttle > 0) accel += settings.acceleration * throttle;
     if (brake > 0 && Math.abs(fwdSpeed) > 0.35) {
       accel -= Math.sign(fwdSpeed) * BRAKE * brake;
     }
@@ -98,8 +109,8 @@ export class Vehicle {
 
     // Clamp speeds
     const fwd = this.velocity.dot(forward);
-    const maxForward = gear === 'N' || gear === 'R' ? MAX_SPEED : settings.maxSpeed;
-    const maxReverse = gear === 'R' ? MAX_REVERSE : 8;
+    const maxForward = gear === 'N' ? MAX_SPEED : settings.maxSpeed;
+    const maxReverse = gear === 'R' ? MAX_REVERSE : 0;
     if (fwd > maxForward) this.velocity.addScaledVector(forward, maxForward - fwd);
     if (fwd < -maxReverse) this.velocity.addScaledVector(forward, -maxReverse - fwd);
 
