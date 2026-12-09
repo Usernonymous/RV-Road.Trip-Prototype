@@ -28,6 +28,22 @@ export const Hud = forwardRef<HTMLDivElement, HudProps>(function Hud(
 
   return (
     <>
+      <div className="pointer-events-none absolute left-4 top-4 flex select-none flex-col gap-2 rounded-xl border border-white/20 bg-slate-950/85 p-3 text-white shadow-xl backdrop-blur">
+        <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">Transmission</div>
+        <div className="flex items-end gap-2">
+          <span className="text-4xl font-black leading-none tabular-nums">{gear}</span>
+          <span className="pb-1 text-sm font-bold tracking-wide">{gearNames[gear]}</span>
+        </div>
+        <div className="flex gap-1.5">
+          {(['R', 'N', 'C', 'H', 'F'] as DriveGear[]).map((g) => (
+            <div key={g} className={`flex h-7 w-8 items-center justify-center rounded-md text-xs font-extrabold ${g === gear ? gearColor : 'bg-white/10 text-white/55'}`}>
+              {g}
+            </div>
+          ))}
+        </div>
+        {!walking && <div className="text-[10px] font-medium text-white/60">Q · shift up &nbsp; E · shift down</div>}
+      </div>
+
       <div className="pointer-events-none absolute bottom-4 right-4 flex select-none flex-col items-center gap-2">
         <div className="relative h-32 w-32 rounded-full border-4 border-white/80 bg-slate-900/80 shadow-xl backdrop-blur">
           {Array.from({ length: 9 }, (_, i) => {
