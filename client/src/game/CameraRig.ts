@@ -11,6 +11,7 @@ export class CameraRig {
   mode: CameraMode = 'third';
   private camera: THREE.PerspectiveCamera;
   private targetQuat = new THREE.Quaternion();
+  private lookTarget = new THREE.Vector3();
 
   constructor(camera: THREE.PerspectiveCamera) {
     this.camera = camera;
@@ -33,8 +34,10 @@ export class CameraRig {
     } else {
       pos.copy(THIRD_OFFSET).applyMatrix4(rvRoot.matrixWorld);
       this.camera.position.lerp(pos, 1 - Math.exp(-5 * dt));
-      // keep the RV in frame rather than rigidly locked
-      this.camera.lookAt(rvRoot.getWorldPosition(new THREE.Vector3()));
+      // Smooth both camera position and look target to avoid tiny road-following jitters.
+      const target = rvRoot.getWorldPosition(new THREE.Vector3());
+      this.lookTarget.lerp(target, 1 - Math.exp(-7 * dt));
+      this.camera.lookAt(this.lookTarget);
     }
   }
 
@@ -47,7 +50,8 @@ export class CameraRig {
     } else {
       pos.copy(THIRD_OFFSET).applyMatrix4(rvRoot.matrixWorld);
       this.camera.position.copy(pos);
-      this.camera.lookAt(rvRoot.getWorldPosition(new THREE.Vector3()));
+      this.lookTarget.copy(rvRoot.getWorldPosition(new THREE.Vector3()));
+      this.camera.lookAt(this.lookTarget);
     }
   }
 }

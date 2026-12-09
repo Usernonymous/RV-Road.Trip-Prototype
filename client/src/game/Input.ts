@@ -4,7 +4,6 @@ export type CabinControls = 'accelerate' | 'brake' | 'left' | 'right' | 'handbra
 export class Input {
   private keys = new Set<string>();
   onToggleCamera: (() => void) | null = null;
-  onReset: (() => void) | null = null;
   onGearUp: (() => void) | null = null;
   onGearDown: (() => void) | null = null;
   onToggleSeat: (() => void) | null = null;
@@ -14,7 +13,6 @@ export class Input {
     const code = e.code;
     this.keys.add(code);
     if (code === 'KeyC') this.onToggleCamera?.();
-    if (code === 'KeyR') this.onReset?.();
     if (code === 'KeyQ') this.onGearUp?.();
     if (code === 'KeyE') this.onGearDown?.();
     if (code === 'KeyF') this.onToggleSeat?.();
