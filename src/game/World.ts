@@ -119,8 +119,8 @@ export class World {
 
     // Shallow creek crossings sit across the road as visible water hazards.
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x55b9d6, roughness: 0.22, metalness: 0.12,
-      transparent: true, opacity: 0.78, side: THREE.DoubleSide
+      color: 0x168fc4, roughness: 0.08, metalness: 0.04,
+      transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide
     });
     for (const t of [0.235, 0.575, 0.865]) {
       const point = curve.getPointAt(t);
@@ -130,6 +130,37 @@ export class World {
       water.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
       water.receiveShadow = true;
       this.scene.add(water);
+    }
+
+    // Clear turquoise creek pools and sturdy timber bridges at each crossing.
+    const bridgeWood = new THREE.MeshStandardMaterial({ color: 0x9b7048, roughness: 0.92 });
+    const bridgeRail = new THREE.MeshStandardMaterial({ color: 0x68482f, roughness: 0.86 });
+    for (const t of [0.235, 0.575, 0.865]) {
+      const point = curve.getPointAt(t);
+      const tangent = curve.getTangentAt(t).normalize();
+      const bridge = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.42, 12.5), bridgeWood);
+      deck.position.y = 0.2; deck.receiveShadow = true; deck.castShadow = true; bridge.add(deck);
+      for (let i = 0; i < 13; i++) {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(12.25, 0.035, 0.82), bridgeRail);
+        plank.position.set(0, 0.43, -5.8 + i * 0.96); bridge.add(plank);
+      }
+      for (const side of [-1, 1]) {
+        for (const z of [-5.4, 0, 5.4]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.05, 0.22), bridgeRail);
+          post.position.set(side * 5.75, 0.88, z); post.castShadow = true; bridge.add(post);
+        }
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 11.4), bridgeRail);
+        rail.position.set(side * 5.75, 1.24, 0); bridge.add(rail);
+      }
+      bridge.position.set(point.x, point.y + 0.05, point.z);
+      bridge.rotation.y = Math.atan2(tangent.x, tangent.z);
+      this.scene.add(bridge);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(10.5, 40), waterMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.scale.set(1.25, 0.8, 1);
+      pool.position.set(point.x, point.y - 0.38, point.z);
+      this.scene.add(pool);
     }
 
     // Two worn wheel ruts make the road surface read as a travelled dirt track.
