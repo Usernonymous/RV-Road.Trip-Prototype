@@ -18,7 +18,7 @@ export interface HudSnapshot {
 
 const FIXED_DT = 1 / 60;
 
-/** Owns the renderer, the fixed-timestep simulation, and the SDK lifecycle. */
+/** Owns the renderer, fixed-timestep simulation, vehicle, player and cameras. */
 export class Game {
   private renderer: THREE.WebGLRenderer;
   private world = new World();
@@ -101,7 +101,7 @@ export class Game {
   start() {
     if (this.running) return;
     this.running = true;
-    // First frame first, then lift the portal loading overlay.
+    // Compile the scene once before the live update loop begins.
     this.renderer.compile(this.world.scene, this.camera);
     this.renderFrame(0);
     this.clock.start();
@@ -214,7 +214,7 @@ export class Game {
     this.vehicle.velocity.set(0, 0, 0);
   }
 
-  /** Called by Boxity's respawn lifecycle; returns the RV to its latest checkpoint. */
+  /** Returns the RV to its latest saved checkpoint. */
   reset() {
     this.placeAtRoadT(this.checkpointT);
     this.player.root.visible = false;
