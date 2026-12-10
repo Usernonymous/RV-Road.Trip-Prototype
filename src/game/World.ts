@@ -356,6 +356,9 @@ export class World {
       pineDummy.updateMatrix();
       pineUpper.setMatrixAt(i, pineDummy.matrix);
     }
+    pineTrunk.instanceMatrix.needsUpdate = true;
+    pineLower.instanceMatrix.needsUpdate = true;
+    pineUpper.instanceMatrix.needsUpdate = true;
     pineTrunk.castShadow = true;
     pineLower.castShadow = true;
     pineUpper.castShadow = true;
@@ -379,6 +382,7 @@ export class World {
       pineDummy.updateMatrix();
       shrubs.setMatrixAt(i, pineDummy.matrix);
     }
+    shrubs.instanceMatrix.needsUpdate = true;
     shrubs.receiveShadow = true;
     this.scene.add(shrubs);
 
