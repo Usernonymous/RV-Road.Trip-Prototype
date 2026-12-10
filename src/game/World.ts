@@ -490,17 +490,46 @@ export class World {
       const distance = 58 + Math.sin(t * Math.PI * 5.5) * 13 + Math.sin(t * Math.PI * 13) * 5;
       const x = roadPoint.x + side.x * distance;
       const z = roadPoint.z + side.z * distance;
-      points.push(new THREE.Vector3(x, this.getGroundHeight(x, z) - 0.85, z));
+      points.push(new THREE.Vector3(x, this.getGroundHeight(x, z) + 0.06, z));
     }
     const streamCurve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.45);
+    const streamSegments = 1100;
+    const streamPositions: number[] = [];
+    const streamIndices: number[] = [];
+    const tangent = new THREE.Vector3();
+    const side = new THREE.Vector3();
+    const point = new THREE.Vector3();
+    for (let i = 0; i <= streamSegments; i++) {
+      const t = i / streamSegments;
+      streamCurve.getPointAt(t, point);
+      streamCurve.getTangentAt(t, tangent);
+      side.set(tangent.z, 0, -tangent.x).normalize();
+      const leftX = point.x - side.x * 2.4;
+      const leftZ = point.z - side.z * 2.4;
+      const rightX = point.x + side.x * 2.4;
+      const rightZ = point.z + side.z * 2.4;
+      streamPositions.push(
+        leftX, this.getGroundHeight(leftX, leftZ) + 0.045, leftZ,
+        rightX, this.getGroundHeight(rightX, rightZ) + 0.045, rightZ
+      );
+      if (i < streamSegments) {
+        const n = i * 2;
+        streamIndices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      }
+    }
+    const streamGeometry = new THREE.BufferGeometry();
+    streamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(streamPositions, 3));
+    streamGeometry.setIndex(streamIndices);
+    streamGeometry.computeVertexNormals();
     const stream = new THREE.Mesh(
-      new THREE.TubeGeometry(streamCurve, 1100, 2.15, 9, false),
+      streamGeometry,
       new THREE.MeshStandardMaterial({
         color: 0x36b9d1,
         roughness: 0.2,
         metalness: 0.08,
         emissive: 0x06313b,
         emissiveIntensity: 0.12,
+        side: THREE.DoubleSide,
       })
     );
     stream.receiveShadow = true;
@@ -511,17 +540,15 @@ export class World {
     for (let i = 0; i < 54; i++) {
       const t = (i + 0.5) / 54;
       const p = streamCurve.getPointAt(t);
-      const tangent = streamCurve.getTangentAt(t);
-      const side = i % 2 === 0 ? -1 : 1;
+      const streamTangent = streamCurve.getTangentAt(t);
+      const bankSide = i % 2 === 0 ? -1 : 1;
       const rock = new THREE.Mesh(
         new THREE.DodecahedronGeometry(0.7 + (i % 4) * 0.22, 0),
         bankRock
       );
-      rock.position.set(
-        p.x + tangent.z * side * (2.5 + (i % 3) * 0.7),
-        this.getGroundHeight(p.x, p.z) + 0.25,
-        p.z - tangent.x * side * (2.5 + (i % 3) * 0.7)
-      );
+      const x = p.x + streamTangent.z * bankSide * (2.8 + (i % 3) * 0.7);
+      const z = p.z - streamTangent.x * bankSide * (2.8 + (i % 3) * 0.7);
+      rock.position.set(x, this.getGroundHeight(x, z) + 0.25, z);
       rock.scale.set(1.2, 0.75, 1.05);
       rock.castShadow = true;
       this.scene.add(rock);
