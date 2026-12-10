@@ -81,22 +81,6 @@ export class World {
       const a = iz * (sx + 1) + ix, b = a + 1, c = a + sx + 1, d = c + 1;
       indices.push(a, c, b, b, c, d);
     }
-    for (let i = 0; i < SEGMENTS; i++) {
-      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
-        const n = i * 4 + sideIndex * 2;
-        shoulderIndices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
-      }
-    }
-    const shoulderGeo = new THREE.BufferGeometry();
-    shoulderGeo.setAttribute('position', new THREE.Float32BufferAttribute(shoulderPositions, 3));
-    shoulderGeo.setIndex(shoulderIndices);
-    shoulderGeo.computeVertexNormals();
-    const shoulder = new THREE.Mesh(shoulderGeo, new THREE.MeshStandardMaterial({
-      color: 0x786c59, roughness: 1, side: THREE.DoubleSide
-    }));
-    shoulder.receiveShadow = true;
-    this.scene.add(shoulder);
-
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -156,6 +140,22 @@ export class World {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
       indices.push(a, c, b, b, c, d);
     }
+    for (let i = 0; i < SEGMENTS; i++) {
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        const n = i * 4 + sideIndex * 2;
+        shoulderIndices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      }
+    }
+    const shoulderGeo = new THREE.BufferGeometry();
+    shoulderGeo.setAttribute('position', new THREE.Float32BufferAttribute(shoulderPositions, 3));
+    shoulderGeo.setIndex(shoulderIndices);
+    shoulderGeo.computeVertexNormals();
+    const shoulder = new THREE.Mesh(shoulderGeo, new THREE.MeshStandardMaterial({
+      color: 0x786c59, roughness: 1, side: THREE.DoubleSide
+    }));
+    shoulder.receiveShadow = true;
+    this.scene.add(shoulder);
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
