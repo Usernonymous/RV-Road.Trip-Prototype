@@ -83,7 +83,7 @@ export class World {
     }
     for (let i = 0; i < SEGMENTS; i++) {
       for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
-        const n = i * 4 + sideIndex * 2 * (SEGMENTS + 1);
+        const n = i * 4 + sideIndex * 2;
         shoulderIndices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
       }
     }
