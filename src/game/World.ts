@@ -318,6 +318,70 @@ export class World {
       this.addObstacle(x, z, 1.4, 1.4);
     }
 
+    // Instanced pines and shrubs add dense forest depth without thousands of draw calls.
+    const pineCount = 280;
+    const pineTrunk = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.22, 0.34, 2.8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x765039, roughness: 1 }),
+      pineCount
+    );
+    const pineLower = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(2.15, 4.8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x285c3e, roughness: 0.96, flatShading: true }),
+      pineCount
+    );
+    const pineUpper = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1.65, 4.0, 7),
+      new THREE.MeshStandardMaterial({ color: 0x39784a, roughness: 0.96, flatShading: true }),
+      pineCount
+    );
+    const pineDummy = new THREE.Object3D();
+    for (let i = 0; i < pineCount; i++) {
+      const t = Math.random() * 0.98;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const dist = 22 + Math.random() * 105;
+      const { x, z } = place(t, side, dist);
+      const y = this.getGroundHeight(x, z);
+      const scale = 0.85 + Math.random() * 1.0;
+      const rotation = Math.random() * Math.PI * 2;
+      pineDummy.rotation.set(0, rotation, 0);
+      pineDummy.scale.setScalar(scale);
+      pineDummy.position.set(x, y + 1.35 * scale, z);
+      pineDummy.updateMatrix();
+      pineTrunk.setMatrixAt(i, pineDummy.matrix);
+      pineDummy.position.set(x, y + 3.0 * scale, z);
+      pineDummy.updateMatrix();
+      pineLower.setMatrixAt(i, pineDummy.matrix);
+      pineDummy.position.set(x, y + 5.45 * scale, z);
+      pineDummy.updateMatrix();
+      pineUpper.setMatrixAt(i, pineDummy.matrix);
+    }
+    pineTrunk.castShadow = true;
+    pineLower.castShadow = true;
+    pineUpper.castShadow = true;
+    this.scene.add(pineTrunk, pineLower, pineUpper);
+
+    const shrubCount = 520;
+    const shrubs = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1.0, 1),
+      new THREE.MeshStandardMaterial({ color: 0x5b9149, roughness: 1, flatShading: true }),
+      shrubCount
+    );
+    for (let i = 0; i < shrubCount; i++) {
+      const t = Math.random() * 0.99;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const dist = 8 + Math.random() * 58;
+      const { x, z } = place(t, side, dist);
+      const scale = 0.45 + Math.random() * 1.15;
+      pineDummy.position.set(x, this.getGroundHeight(x, z) + scale * 0.45, z);
+      pineDummy.rotation.set(Math.random() * 0.18, Math.random() * Math.PI * 2, Math.random() * 0.18);
+      pineDummy.scale.set(scale * 1.35, scale * 0.8, scale);
+      pineDummy.updateMatrix();
+      shrubs.setMatrixAt(i, pineDummy.matrix);
+    }
+    shrubs.receiveShadow = true;
+    this.scene.add(shrubs);
+
     // Fallen timber and boulders sit partly on the shoulder as hazards to steer around.
     const hazardRockMat = new THREE.MeshStandardMaterial({ color: 0x777d7e, roughness: 1, flatShading: true });
     const logMat = new THREE.MeshStandardMaterial({ color: 0x765033, roughness: 1 });
