@@ -30,6 +30,7 @@ export class Game {
   private walkYaw = 0;
   private walkPitch = 0.18;
   private roadPitch = 0;
+  private roll = 0;
   private checkpointIndex = 0;
   private checkpointT = 0;
   private lookX = 0;
@@ -169,7 +170,7 @@ export class Game {
     this.walking = false;
     this.player.teleport(this.vehicle.position.clone());
     this.rv.root.position.copy(this.vehicle.position);
-    this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, 0);
+    this.rv.root.rotation.set(-this.roadPitch, this.vehicle.heading, this.roll);
     this.rv.root.updateMatrixWorld(true);
     this.cameraRig.snap(this.rv.root);
   }
@@ -214,19 +215,35 @@ export class Game {
     const handbrake = this.input.held('handbrake');
     this.vehicle.update(
       dt, throttle, brake, steer, handbrake, this.gear,
-      this.world.obstacles, ROAD_HALF_WIDTH, this.world.roadCurve
+      this.world.obstacles, ROAD_HALF_WIDTH, this.world.roadCurve,
+      (x, z) => this.world.getGroundHeight(x, z),
+      (x, z) => this.world.getWaterDepth(x, z),
+      this.world.breakables
     );
-    let best = Infinity, nearestT = 0, nearestY = 0;
+    // The RV hugs the terrain everywhere now: the road, the meadows, the lake
+    // beds and the mountain faces all come from the same height field.
+    this.vehicle.position.y = this.world.getGroundHeight(this.vehicle.position.x, this.vehicle.position.z) - 0.16;
+    let best = Infinity, nearestT = 0;
     for (let i = 0; i <= 500; i++) {
       const t = i / 500, point = this.world.roadCurve.getPointAt(t);
       const dx = point.x - this.vehicle.position.x, dz = point.z - this.vehicle.position.z;
       const d2 = dx * dx + dz * dz;
-      if (d2 < best) { best = d2; nearestT = t; nearestY = point.y; }
+      if (d2 < best) { best = d2; nearestT = t; }
     }
-    this.vehicle.position.y = nearestY - 0.16;
-    const roadTangent = this.world.roadCurve.getTangentAt(nearestT);
-    const targetPitch = Math.atan2(roadTangent.y, Math.hypot(roadTangent.x, roadTangent.z));
-    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 5.5, dt);
+    // Pitch and roll come from the terrain slope under the four wheel corners,
+    // so the RV leans into the mountain grades it climbs.
+    const e = 1.6;
+    const px = this.vehicle.position.x, pz = this.vehicle.position.z;
+    const fwd = new THREE.Vector3(Math.sin(this.vehicle.heading), 0, Math.cos(this.vehicle.heading));
+    const rightV = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const hF = this.world.getGroundHeight(px + fwd.x * e, pz + fwd.z * e);
+    const hB = this.world.getGroundHeight(px - fwd.x * e, pz - fwd.z * e);
+    const hL = this.world.getGroundHeight(px + rightV.x * e, pz + rightV.z * e);
+    const hR = this.world.getGroundHeight(px - rightV.x * e, pz - rightV.z * e);
+    const targetPitch = Math.atan2(hF - hB, e * 2);
+    const targetRoll = Math.atan2(hR - hL, e * 2);
+    this.roadPitch = THREE.MathUtils.damp(this.roadPitch, targetPitch, 7, dt);
+    this.roll = THREE.MathUtils.damp(this.roll, targetRoll, 7, dt);
     // Save progress at quarter-route checkpoint gates; respawns never restart the whole trip.
     const reachedCheckpoint = Math.min(3, Math.floor(nearestT * 4));
     if (reachedCheckpoint > this.checkpointIndex) {
@@ -238,7 +255,7 @@ export class Game {
   private renderFrame(dt: number) {
     const v = this.vehicle;
     this.rv.root.position.copy(v.position);
-    this.rv.root.rotation.set(-this.roadPitch, v.heading, 0);
+    this.rv.root.rotation.set(-this.roadPitch, v.heading, this.roll);
     this.rv.root.updateMatrixWorld(true);
     this.rv.animate(Math.abs(v.velocity.length()), v.steerAngle, dt);
     // keep the shadow camera around the RV instead of the world origin

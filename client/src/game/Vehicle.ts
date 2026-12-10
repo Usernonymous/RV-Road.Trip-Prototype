@@ -6,6 +6,17 @@ export interface Obstacle {
   max: THREE.Vector3;
 }
 
+export type BreakableKind = 'crate' | 'hay' | 'cone';
+
+/** Roadside object the RV can plow through instead of stopping at. */
+export interface Breakable {
+  min: THREE.Vector3;
+  max: THREE.Vector3;
+  group: THREE.Group;
+  kind: BreakableKind;
+  broken: boolean;
+}
+
 const ACCEL = 14; // m/s^2 forward
 const BRAKE = 26;
 const REVERSE_ACCEL = 7;
@@ -16,6 +27,8 @@ const ROLL = 0.9; // constant rolling resistance
 const OFFROAD_DRAG = 1.3; // extra resistance off the pavement
 const STEER_RATE = 2.4; // rad/s at low speed
 const GRIP = 6.5; // how quickly velocity aligns to facing
+const SLOPE_GRAVITY = 5.6; // downhill pull on gradients; tuned so low gear can climb the peaks
+const WATER_DRAG = 7.5; // extra resistance per metre of water depth
 
 export type DriveGear = 'R' | 'N' | 'C' | 'H' | 'F';
 
@@ -35,12 +48,14 @@ function roadSamples(curve: THREE.CatmullRomCurve3): THREE.Vector3[] {
   return s;
 }
 
-/** Arcade RV physics: acceleration, braking, steering, drag, collision response. */
+/** Arcade RV physics: acceleration, braking, steering, drag, slope pull, collision response. */
 export class Vehicle {
   position = new THREE.Vector3(0, 0, 0);
   heading = 0; // yaw, radians; forward is (sin h, 0, cos h) — the model's cab points +z
   velocity = new THREE.Vector3(); // horizontal
   steerAngle = 0;
+  offRoad = false;
+  waterDepth = 0;
   private bumpCooldown = 0;
   onImpact: ((strength: number) => void) | null = null;
 
@@ -53,7 +68,10 @@ export class Vehicle {
     gear: DriveGear,
     obstacles: Obstacle[],
     roadHalfWidth: number,
-    roadCurve: THREE.CatmullRomCurve3
+    roadCurve: THREE.CatmullRomCurve3,
+    groundHeightAt?: (x: number, z: number) => number,
+    waterDepthAt?: (x: number, z: number) => number,
+    breakables?: Breakable[]
   ) {
     const forward = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
     const right = new THREE.Vector3(forward.z, 0, -forward.x);
@@ -64,7 +82,7 @@ export class Vehicle {
       const d = p.distanceToSquared(this.position);
       if (d < bestDist) bestDist = d;
     }
-    const offRoad = Math.sqrt(bestDist) > roadHalfWidth;
+    this.offRoad = Math.sqrt(bestDist) > roadHalfWidth;
 
     // Gear-specific drivetrain: reverse, neutral, hill-climb, handling and fast.
     const fwdSpeed = this.velocity.dot(forward);
@@ -83,14 +101,28 @@ export class Vehicle {
     }
     this.velocity.addScaledVector(forward, accel * dt);
 
-    // Resistance (quadratic drag + rolling + off-road), applied along velocity
+    // Gravity along the terrain gradient pulls the RV downhill; the low gears
+    // must out-accelerate it on the steep mountain faces.
+    if (groundHeightAt) {
+      const e = 1.6;
+      const gx = (groundHeightAt(this.position.x + e, this.position.z) - groundHeightAt(this.position.x - e, this.position.z)) / (2 * e);
+      const gz = (groundHeightAt(this.position.x, this.position.z + e) - groundHeightAt(this.position.x, this.position.z - e)) / (2 * e);
+      this.velocity.x -= gx * SLOPE_GRAVITY * dt;
+      this.velocity.z -= gz * SLOPE_GRAVITY * dt;
+    }
+
+    this.waterDepth = waterDepthAt ? waterDepthAt(this.position.x, this.position.z) : 0;
+    const inWater = this.waterDepth > 0.12;
+
+    // Resistance (quadratic drag + rolling + off-road + water), applied along velocity
     const sp = this.velocity.length();
     if (sp > 0.0001) {
-      const decel = DRAG * sp * sp + ROLL + (offRoad ? OFFROAD_DRAG * sp * 0.4 : 0);
+      const waterDrag = inWater ? WATER_DRAG * Math.min(this.waterDepth, 1.4) : 0;
+      const decel = DRAG * sp * sp + ROLL + (this.offRoad ? OFFROAD_DRAG * sp * 0.4 : 0) + waterDrag;
       this.velocity.addScaledVector(this.velocity, -Math.min((decel * dt) / sp, 0.95));
     }
 
-    // Clamp speeds
+    // Clamp speeds (water is a soft speed cap on top of the gear limit)
     const fwd = this.velocity.dot(forward);
     const maxForward = gear === 'N' || gear === 'R' ? MAX_SPEED : settings.maxSpeed;
     const maxReverse = gear === 'R' ? MAX_REVERSE : 8;
@@ -162,6 +194,31 @@ export class Vehicle {
           this.velocity.x -= vn * nx;
           this.velocity.z -= vn * nz;
         }
+      }
+    }
+
+    // Breakables: crates, hay bales and cones burst apart when the RV drives
+    // into them, costing a little speed instead of stopping the vehicle.
+    if (breakables) {
+      for (const b of breakables) {
+        if (b.broken) continue;
+        let hit = false;
+        for (const s of [-1, 1]) {
+          const cx = this.position.x + newForward.x * CIRCLE_OFFSET * s;
+          const cz = this.position.z + newForward.z * CIRCLE_OFFSET * s;
+          const qx = THREE.MathUtils.clamp(cx, b.min.x, b.max.x);
+          const qz = THREE.MathUtils.clamp(cz, b.min.z, b.max.z);
+          if ((cx - qx) ** 2 + (cz - qz) ** 2 < COLLISION_RADIUS * COLLISION_RADIUS) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) continue;
+        b.broken = true;
+        b.group.visible = false;
+        const cost = b.kind === 'cone' ? 0.03 : b.kind === 'hay' ? 0.1 : 0.16;
+        this.velocity.multiplyScalar(1 - cost);
+        this.reportImpact(b.kind === 'cone' ? 1.2 : 2.4);
       }
     }
 

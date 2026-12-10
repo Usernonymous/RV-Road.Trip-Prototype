@@ -3,16 +3,44 @@ import type { Obstacle } from './Vehicle';
 
 export const ROAD_HALF_WIDTH = 4.5;
 
-/** Countryside scene: sky, light, ground, winding road, trees, barns, fences. */
+/** Steep climbable peaks, kept clear of the road corridor (road |x| <= 52). */
+const MOUNTAINS = [
+  { x: 300, z: 260, r: 210, h: 85 },
+  { x: -310, z: 700, r: 230, h: 100 },
+  { x: 295, z: 1120, r: 205, h: 80 },
+  { x: -300, z: 1560, r: 220, h: 95 },
+] as const;
+
+interface Lake {
+  x: number;
+  z: number;
+  r: number;
+  waterY: number;
+}
+
+export type BreakableKind = 'crate' | 'hay' | 'cone';
+
+/** Roadside object the RV can plow through instead of stopping at. */
+export interface Breakable {
+  min: THREE.Vector3;
+  max: THREE.Vector3;
+  group: THREE.Group;
+  kind: BreakableKind;
+  broken: boolean;
+}
+
+/** Countryside scene: sky, light, ground, winding road, mountains, lakes, trees, barns. */
 export class World {
   scene = new THREE.Scene();
   roadCurve: THREE.CatmullRomCurve3;
   obstacles: Obstacle[] = [];
+  breakables: Breakable[] = [];
   sun: THREE.DirectionalLight;
+  private lakes: Lake[];
 
   constructor() {
     this.scene.background = new THREE.Color(0x8ed4f7);
-    this.scene.fog = new THREE.Fog(0xa8ddf5, 180, 650);
+    this.scene.fog = new THREE.Fog(0xa8ddf5, 180, 750);
 
     const sun = new THREE.DirectionalLight(0xfff3d6, 2.2);
     sun.position.set(60, 90, 40);
@@ -28,26 +56,87 @@ export class World {
     this.scene.add(sun.target); // target follows the RV so shadows stay local
     this.scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x7cae5e, 0.9));
 
+    // Lake basins carve the ground below a flat water surface derived from the
+    // local hill height, so shores always blend into the terrain naturally.
+    this.lakes = [
+      { x: -140, z: 420, r: 42 },
+      { x: 150, z: 860, r: 38 },
+      { x: -160, z: 1300, r: 46 },
+      { x: 140, z: 1650, r: 36 },
+    ].map((l) => ({ ...l, waterY: this.baseHeight(l.x, l.z) - 1.1 }));
+
     this.buildGround();
+    this.buildWater();
     this.roadCurve = this.buildRoad();
     this.buildCheckpointGates();
     this.buildScenery();
+    this.buildBreakables();
     this.buildClouds();
   }
 
-  getGroundHeight(x: number, z: number): number {
+  private baseHeight(x: number, z: number): number {
     // Broad hills with sharper shoulders create visible climbs, crests and long descents.
     return Math.sin(z * 0.0031) * 10.5 + Math.sin(z * 0.0072 + x * 0.009) * 2.4 + Math.sin(x * 0.012) * 1.8;
   }
 
+  getGroundHeight(x: number, z: number): number {
+    let h = this.baseHeight(x, z);
+    for (const m of MOUNTAINS) {
+      const d = Math.hypot(x - m.x, z - m.z);
+      if (d >= m.r) continue;
+      const t = 1 - THREE.MathUtils.smoothstep(d, m.r * 0.35, m.r);
+      // Craggy ledges: gentle sin interference breaks up the smooth cone.
+      h += m.h * t * (0.86 + 0.14 * Math.sin(x * 0.048 + z * 0.035) * Math.sin(z * 0.055 - x * 0.021));
+    }
+    for (const l of this.lakes) {
+      const d = Math.hypot(x - l.x, z - l.z);
+      if (d >= l.r) continue;
+      const basin = 1 - THREE.MathUtils.smoothstep(d, l.r * 0.4, l.r);
+      h = THREE.MathUtils.lerp(h, l.waterY - 2.6, basin);
+    }
+    return h;
+  }
+
+  /** Water depth at a point, 0 on dry land. The RV wades in and slows down. */
+  getWaterDepth(x: number, z: number): number {
+    let depth = 0;
+    for (const l of this.lakes) {
+      const d = Math.hypot(x - l.x, z - l.z);
+      if (d < l.r * 0.98) depth = Math.max(depth, l.waterY - this.getGroundHeight(x, z));
+    }
+    return depth;
+  }
+
   private buildGround() {
-    const width = 1000, depth = 2200, sx = 90, sz = 190;
-    const positions: number[] = [], indices: number[] = [];
+    const width = 1000, depth = 2200, sx = 110, sz = 230;
+    const positions: number[] = [], colors: number[] = [], indices: number[] = [];
+    const col = new THREE.Color();
+    const greenLow = new THREE.Color(0x79a851);
+    const greenHigh = new THREE.Color(0x9cc768);
+    const rock = new THREE.Color(0x8d9298);
+    const snow = new THREE.Color(0xf4f7f9);
+    const sand = new THREE.Color(0xd8c78e);
     for (let iz = 0; iz <= sz; iz++) {
       const z = -100 + iz / sz * depth;
       for (let ix = 0; ix <= sx; ix++) {
         const x = -width / 2 + ix / sx * width;
-        positions.push(x, this.getGroundHeight(x, z) - 0.08, z);
+        const h = this.getGroundHeight(x, z) - 0.08;
+        positions.push(x, h, z);
+        // Meadow green with hash jitter, rock and snow bands up the mountains,
+        // sandy shores where the ground meets the water line.
+        const jitter = (Math.sin(x * 0.71) * Math.sin(z * 0.83)) * 0.035;
+        col.copy(greenLow).lerp(greenHigh, THREE.MathUtils.clamp(0.5 + jitter * 8, 0, 1));
+        col.lerp(rock, THREE.MathUtils.smoothstep(h, 22, 40));
+        col.lerp(snow, THREE.MathUtils.smoothstep(h, 52, 68));
+        for (const l of this.lakes) {
+          const d = Math.hypot(x - l.x, z - l.z);
+          if (d < l.r * 1.15) {
+            const shore = (1 - THREE.MathUtils.smoothstep(d, l.r * 0.85, l.r * 1.15))
+              * (1 - THREE.MathUtils.smoothstep(h, l.waterY - 0.2, l.waterY + 1.8));
+            col.lerp(sand, shore);
+          }
+        }
+        colors.push(col.r, col.g, col.b);
       }
     }
     for (let iz = 0; iz < sz; iz++) for (let ix = 0; ix < sx; ix++) {
@@ -56,13 +145,26 @@ export class World {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      color: 0x78a94f, roughness: 1, flatShading: true
+      color: 0xffffff, vertexColors: true, roughness: 1, flatShading: true
     }));
     terrain.receiveShadow = true;
     this.scene.add(terrain);
+  }
+
+  private buildWater() {
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x3f86c9, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05,
+    });
+    for (const l of this.lakes) {
+      const water = new THREE.Mesh(new THREE.CircleGeometry(l.r * 0.98, 40), waterMat);
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(l.x, l.waterY, l.z);
+      this.scene.add(water);
+    }
   }
 
   private buildRoad(): THREE.CatmullRomCurve3 {
@@ -187,6 +289,7 @@ export class World {
       const side = Math.random() < 0.5 ? -1 : 1;
       const dist = 9 + Math.random() * 55;
       const { x, z } = place(t, side, dist);
+      if (this.getWaterDepth(x, z) > 0.15) continue;
       const tree = new THREE.Group();
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
       trunk.position.y = 1.2;
@@ -253,17 +356,84 @@ export class World {
       this.scene.add(rail);
     }
 
-    // Rocks and bushes farther out
+    // Boulders: a few big ones on the meadows and mountain foothills
     for (let i = 0; i < 30; i++) {
       const r = 45 + Math.random() * 130;
       const x = (Math.random() < 0.5 ? -1 : 1) * r;
       const z = 40 + Math.random() * 1720;
       const rock = new THREE.Mesh(leafGeo, rockMat);
-      rock.scale.set(0.5 + Math.random(), 0.35 + Math.random() * 0.4, 0.5 + Math.random());
+      const s = 0.5 + Math.random();
+      rock.scale.set(s, s * 0.7, s);
       rock.position.set(x, this.getGroundHeight(x, z) + 0.2, z);
       rock.castShadow = true;
       this.scene.add(rock);
-      if (rock.scale.x > 0.9) this.addObstacle(x, z, 1.2, 1.2);
+      if (s > 0.9) this.addObstacle(x, z, 1.2, 1.2);
+    }
+  }
+
+  /** Crates, hay bales and cones along the shoulder: dodge them or smash through. */
+  private buildBreakables() {
+    const curve = this.roadCurve;
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.85 });
+    const crateEdgeMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 });
+    const hayMat = new THREE.MeshStandardMaterial({ color: 0xd9b45b, roughness: 1 });
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0xe8641e, roughness: 0.6 });
+    const coneBaseMat = new THREE.MeshStandardMaterial({ color: 0xcf5a14, roughness: 0.7 });
+    const COUNT = 26;
+
+    for (let i = 0; i < COUNT; i++) {
+      const t = 0.03 + (i / COUNT) * 0.94;
+      if ([0.25, 0.5, 0.75].some((c) => Math.abs(t - c) < 0.015)) continue;
+      const side = i % 2 === 0 ? -1 : 1;
+      const p = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t);
+      const sideVec = new THREE.Vector3(tan.z, 0, -tan.x).multiplyScalar(side);
+      const dist = 5.6 + Math.random() * 2.2;
+      const x = p.x + sideVec.x * dist;
+      const z = p.z + sideVec.z * dist;
+      const groundY = this.getGroundHeight(x, z);
+      const kind: BreakableKind = (['crate', 'hay', 'cone'] as const)[i % 3];
+      const g = new THREE.Group();
+      g.position.set(x, groundY, z);
+      g.rotation.y = Math.atan2(tan.x, tan.z) + (Math.random() - 0.5) * 0.6;
+
+      let halfW = 0.6, halfD = 0.6, halfH = 0.6;
+      if (kind === 'crate') {
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), crateMat);
+        crate.position.y = 0.58;
+        const band = new THREE.Mesh(new THREE.BoxGeometry(1.19, 0.18, 1.19), crateEdgeMat);
+        band.position.y = 0.58;
+        crate.castShadow = band.castShadow = true;
+        g.add(crate, band);
+        halfW = halfD = halfH = 0.6;
+      } else if (kind === 'hay') {
+        const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.2, 12), hayMat);
+        hay.rotation.z = Math.PI / 2;
+        hay.rotation.y = Math.PI / 2;
+        hay.position.y = 0.75;
+        hay.castShadow = true;
+        g.add(hay);
+        halfW = 0.62; halfD = 0.62; halfH = 0.78;
+      } else {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 10), coneMat);
+        cone.position.y = 0.5;
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.14, 10), coneBaseMat);
+        stripe.position.y = 0.42;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.62), coneBaseMat);
+        base.position.y = 0.035;
+        cone.castShadow = true;
+        g.add(cone, stripe, base);
+        halfW = halfD = 0.32; halfH = 0.9;
+      }
+
+      this.scene.add(g);
+      this.breakables.push({
+        min: new THREE.Vector3(x - halfW, groundY, z - halfD),
+        max: new THREE.Vector3(x + halfW, groundY + halfH * 2, z + halfD),
+        group: g,
+        kind,
+        broken: false,
+      });
     }
   }
 
