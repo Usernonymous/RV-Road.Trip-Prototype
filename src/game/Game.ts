@@ -6,7 +6,6 @@ import { CameraRig } from './CameraRig';
 import { Input } from './Input';
 import { Player } from './Player';
 import type { DriveGear } from './Vehicle';
-import { initBoxity, loadingEnd, loadingStep, onRespawnRequest, openPortalMenu } from '@/sdk/boxity';
 
 export interface HudSnapshot {
   speedKmh: number;
@@ -19,7 +18,7 @@ export interface HudSnapshot {
 
 const FIXED_DT = 1 / 60;
 
-/** Owns the renderer, the fixed-timestep simulation, and the SDK lifecycle. */
+/** Owns the renderer, fixed-timestep simulation, vehicle, player and cameras. */
 export class Game {
   private renderer: THREE.WebGLRenderer;
   private world = new World();
@@ -92,27 +91,19 @@ export class Game {
     window.addEventListener('resize', this.onResize);
     this.onResize();
 
-    // Escape opens the portal's own pause menu when embedded in Boxity
+    // Escape releases mouse look in the standalone build.
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') openPortalMenu();
+      if (e.key === 'Escape' && document.pointerLockElement) document.exitPointerLock();
     };
     window.addEventListener('keydown', escape);
-    this.escapeHandler = escape;
-
-    void initBoxity().then(() => {
-      onRespawnRequest(() => this.reset());
-    });
-
     this.escapeHandler = escape;
   }
   start() {
     if (this.running) return;
     this.running = true;
-    loadingStep('Building the countryside…');
-    // First frame first, then lift the portal loading overlay.
+    // Compile the scene once before the live update loop begins.
     this.renderer.compile(this.world.scene, this.camera);
     this.renderFrame(0);
-    loadingEnd();
     this.clock.start();
     this.loop();
   }
@@ -223,7 +214,7 @@ export class Game {
     this.vehicle.velocity.set(0, 0, 0);
   }
 
-  /** Called by Boxity's respawn lifecycle; returns the RV to its latest checkpoint. */
+  /** Returns the RV to its latest saved checkpoint. */
   reset() {
     this.placeAtRoadT(this.checkpointT);
     this.player.root.visible = false;

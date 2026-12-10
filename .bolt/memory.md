@@ -2,36 +2,40 @@
 
 ## Product intent & audience
 
-- Game: **RV Roadtrip** — a 3D browser game for the Bloxity/Boxity gaming platform (not a standalone site or desktop app). Must be embeddable/hosted inside Boxity.
-- Fully 3D open countryside, colorful cartoon graphics, RV driving, first- and third-person cameras. Multiplayer is planned for the future (not yet built).
-- Milestone 1 (delivered): cartoon RV, winding road, countryside, driving physics (accel/brake/steer, handbrake, off-road slowdown), collisions, dual cameras, speedometer, keyboard controls. Playability prioritized over decorative menus.
-- Avoid building features Boxity provides itself: no menus, pause screen, sign-in, chat, or leaderboards.
+- Game: **RV Roadtrip** — a standalone PC game project, currently built with Vite + TypeScript + Three.js. It is no longer being developed for or published through Bloxity/Boxity.
+- Fully 3D open countryside, RV driving, first- and third-person cameras, and exploration on foot. Multiplayer is a future goal, not yet implemented.
+- Existing milestone: stylized RV, winding road, countryside, driving physics (acceleration, braking, steering, handbrake, off-road slowdown), collisions, dual cameras, speedometer, keyboard controls, and walking.
+- Preserve the existing game and its systems when upgrading the world; do not replace the project with a new engine or a new codebase.
 
 ## Brand personality & voice
 
-- Playful, lighthearted road-trip vibe; cartoon toy-like charm rather than realism.
-- RV visual identity: white coach with orange trim, awning, roof lights, ladder, chrome details.
+- Playful road-trip adventure with a beautiful, expansive countryside.
+- RV visual identity: white coach with orange trim, awning, roof lights, ladder, chrome details, and a detailed interior.
 
 ## Visual design & UX direction
 
-- Low-poly cartoon style built from Three.js primitives; rolling green hills, trees, barns, farmhouses, fences, rocks, clouds, sun/sky.
-- Road is a smooth ribbon from a Catmull-Rom spline with center dashes.
-- HUD (React/Tailwind): speedometer with gauge needle + digital km/h, control hints.
-- **HUD placement: bottom-right; top-left is reserved by the Boxity portal toolbar.**
-- Controls: W/↑ accelerate, S/↓ brake/reverse, A/D steer, Space handbrake, R reset to road start, **C** toggles third-person chase cam ↔ first-person driver's seat.
+- Keep the Three.js world fully 3D. Aim for a rich, scenic, stylized environment with rolling terrain, forested hills, mountain passes, rivers, lakes, rocks, trees, barns, farmhouses, fences, and atmospheric distance.
+- Roads should follow the actual terrain with substantial elevation changes: steep climbs, descents, blind bends, uneven sections, and cambered corners. Driving should be challenging but enjoyable.
+- The road must not look like a flat ribbon laid over a flat map. Terrain height and road elevation should work together.
+- HUD (React/Tailwind): speedometer, gear indicator, trip progress, and control hints.
+- Controls: W/↑ accelerate, S/↓ brake, A/D steer, Space handbrake, Q/E change gear, F enter/exit RV, G interact with cabin, V toggle third-person chase cam ↔ first-person driver's seat. Escape releases pointer lock while exploring on foot.
 
 ## Decisions, constraints & rationale
 
-- Stack: Vite + TypeScript + Three.js; React used only as a thin HUD shell (per `.bolt/prompt` stack guidance).
-- Physics: custom lightweight arcade vehicle model (purpose-built, no cannon-es yet); a full physics library may be swapped in later if multiplayer requires it.
-- SDK usage (`src/sdk/boxity.ts`): only documented Boxity functions — `init()`, `loadingEnd()` after first frame, `portal.showMenu(true)` on Escape, `respawn_request` handling. **No invented SDK functions or auth systems.** All SDK calls guarded so the game runs standalone in local preview without errors.
-- Fixed-timestep update loop in `Game.ts` orchestrator.
-- Module layout: `src/game/{Game,World,RV,Vehicle,CameraRig,Input}.ts`, `src/ui/Hud.tsx`, `src/sdk/boxity.ts`; `@/` alias for imports.
-- Nothing to persist yet, so no Supabase/data layer.
+- Stack: Vite + TypeScript + Three.js; React used as a thin HUD shell.
+- Physics: custom lightweight arcade vehicle model. Improve handling gradually; preserve responsive, fun driving.
+- Fixed-timestep update loop in `src/game/Game.ts`.
+- Main modules: `src/game/{Game,World,Vehicle,RVModel,CameraRig,Input,Player}.ts`, `src/ui/Hud.tsx`.
+- No Boxity SDK, portal integration, portal menu, or Boxity publishing requirements in the standalone project.
+- Multiplayer architecture is not defined yet; avoid adding networking until the single-player world and driving feel are solid.
 
-## Open questions & assumptions
+## Current world-upgrade work
 
-- Not visually play-tested in the build environment; awaiting user feedback on look/feel.
-- Whether to adopt cannon-es (or another physics lib) for multiplayer-era collision/netcode.
-- Multiplayer architecture (networking, state sync) undefined; may affect world/vehicle abstractions.
-- Exact Boxity SDK capabilities beyond documented calls unverified — stay conservative.
+- Strengthened the procedural terrain with larger mountain-pass ridges, deeper valleys, more varied cross-hills, and fine ground undulation.
+- Increased terrain mesh resolution and slope-aware ground coloring for more detailed landforms.
+- Added a winding turquoise mountain stream with riverbank boulders.
+- Increased road bend variety and banking while keeping the road centerline aligned with the terrain.
+- Added gravel shoulders along both sides of the road.
+- Added instanced pine forests and roadside shrubs to increase forest density efficiently.
+- Removed the Boxity SDK script and lifecycle integration from the active standalone app.
+- Next priorities: improve road surface detail and the feeling of uneven suspension/traction, then visually play-test and tune performance.
