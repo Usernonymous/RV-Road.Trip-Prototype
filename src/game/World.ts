@@ -81,6 +81,22 @@ export class World {
       const a = iz * (sx + 1) + ix, b = a + 1, c = a + sx + 1, d = c + 1;
       indices.push(a, c, b, b, c, d);
     }
+    for (let i = 0; i < SEGMENTS; i++) {
+      for (let sideIndex = 0; sideIndex < 2; sideIndex++) {
+        const n = i * 4 + sideIndex * 2 * (SEGMENTS + 1);
+        shoulderIndices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      }
+    }
+    const shoulderGeo = new THREE.BufferGeometry();
+    shoulderGeo.setAttribute('position', new THREE.Float32BufferAttribute(shoulderPositions, 3));
+    shoulderGeo.setIndex(shoulderIndices);
+    shoulderGeo.computeVertexNormals();
+    const shoulder = new THREE.Mesh(shoulderGeo, new THREE.MeshStandardMaterial({
+      color: 0x786c59, roughness: 1, side: THREE.DoubleSide
+    }));
+    shoulder.receiveShadow = true;
+    this.scene.add(shoulder);
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -112,6 +128,7 @@ export class World {
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
     const SEGMENTS = 1400;
     const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+    const shoulderPositions: number[] = [], shoulderIndices: number[] = [];
     const up = new THREE.Vector3(0, 1, 0), tangent = new THREE.Vector3();
     const side = new THREE.Vector3(), p = new THREE.Vector3();
     for (let i = 0; i <= SEGMENTS; i++) {
@@ -122,6 +139,17 @@ export class World {
       const bank = Math.sin(t * Math.PI * 18) * 0.085 + Math.sin(t * Math.PI * 6) * 0.045;
       positions.push(p.x - side.x * ROAD_HALF_WIDTH, p.y - side.y * ROAD_HALF_WIDTH - bank * ROAD_HALF_WIDTH, p.z - side.z * ROAD_HALF_WIDTH);
       positions.push(p.x + side.x * ROAD_HALF_WIDTH, p.y + side.y * ROAD_HALF_WIDTH + bank * ROAD_HALF_WIDTH, p.z + side.z * ROAD_HALF_WIDTH);
+      // Narrow gravel shoulders give the road a believable transition into the grass.
+      for (const sign of [-1, 1]) {
+        const inner = ROAD_HALF_WIDTH - 0.03;
+        const outer = ROAD_HALF_WIDTH + 2.0;
+        const innerY = p.y + sign * (side.y * inner + bank * inner);
+        const outerY = p.y + sign * (side.y * outer + bank * outer);
+        shoulderPositions.push(
+          p.x + side.x * sign * inner, innerY + 0.025, p.z + side.z * sign * inner,
+          p.x + side.x * sign * outer, outerY + 0.025, p.z + side.z * sign * outer
+        );
+      }
       uvs.push(0, t * 105, 1, t * 105);
     }
     for (let i = 0; i < SEGMENTS; i++) {
