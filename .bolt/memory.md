@@ -32,7 +32,10 @@
 ## Current world-upgrade work
 
 - Strengthened the procedural terrain with larger mountain-pass ridges, deeper valleys, more varied cross-hills, and fine ground undulation.
-- Increased terrain mesh resolution for smoother, more detailed landforms.
-- Added a winding turquoise mountain stream and riverbank boulders.
+- Increased terrain mesh resolution and slope-aware ground coloring for more detailed landforms.
+- Added a winding turquoise mountain stream with riverbank boulders.
 - Increased road bend variety and banking while keeping the road centerline aligned with the terrain.
-- Next priorities: visible gravel shoulders/road edges, richer tree variety and ground cover, better road surface detail, then vehicle suspension/traction tuning.
+- Added gravel shoulders along both sides of the road.
+- Added instanced pine forests and roadside shrubs to increase forest density efficiently.
+- Removed the Boxity SDK script and lifecycle integration from the active standalone app.
+- Next priorities: improve road surface detail and the feeling of uneven suspension/traction, then visually play-test and tune performance.
