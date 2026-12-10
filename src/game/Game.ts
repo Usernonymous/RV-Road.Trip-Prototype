@@ -6,7 +6,6 @@ import { CameraRig } from './CameraRig';
 import { Input } from './Input';
 import { Player } from './Player';
 import type { DriveGear } from './Vehicle';
-import { initBoxity, loadingEnd, loadingStep, onRespawnRequest, openPortalMenu } from '@/sdk/boxity';
 
 export interface HudSnapshot {
   speedKmh: number;
@@ -92,27 +91,19 @@ export class Game {
     window.addEventListener('resize', this.onResize);
     this.onResize();
 
-    // Escape opens the portal's own pause menu when embedded in Boxity
+    // Escape releases mouse look in the standalone build.
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') openPortalMenu();
+      if (e.key === 'Escape' && document.pointerLockElement) document.exitPointerLock();
     };
     window.addEventListener('keydown', escape);
-    this.escapeHandler = escape;
-
-    void initBoxity().then(() => {
-      onRespawnRequest(() => this.reset());
-    });
-
     this.escapeHandler = escape;
   }
   start() {
     if (this.running) return;
     this.running = true;
-    loadingStep('Building the countryside…');
     // First frame first, then lift the portal loading overlay.
     this.renderer.compile(this.world.scene, this.camera);
     this.renderFrame(0);
-    loadingEnd();
     this.clock.start();
     this.loop();
   }
