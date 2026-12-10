@@ -33,6 +33,7 @@ export class World {
     this.roadCurve = this.buildRoad();
     this.buildCheckpointGates();
     this.buildScenery();
+    this.buildWaterFeatures();
     this.buildMountains();
     this.buildClouds();
   }
@@ -40,17 +41,22 @@ export class World {
   getGroundHeight(x: number, z: number): number {
     // Layered foothills, long mountain shoulders and sharper ridge crossings.
     // The route deliberately climbs and drops rather than staying on a flat plane.
-    const rolling = Math.sin(z * 0.0034) * 22;
-    const ridges = Math.sin(z * 0.0085 + x * 0.006) * 9;
-    const crossHills = Math.sin(x * 0.010) * 6 + Math.sin((x + z) * 0.0045) * 3.5;
-    const ridgeA = 19 * Math.exp(-Math.pow((z - 520) / 125, 2));
-    const ridgeB = 27 * Math.exp(-Math.pow((z - 1120) / 155, 2));
-    const ridgeC = 22 * Math.exp(-Math.pow((z - 1660) / 135, 2));
-    return rolling + ridges + crossHills + ridgeA + ridgeB + ridgeC;
+    // Broad landforms create long climbs, bowls and ridgelines.
+    const rolling = Math.sin(z * 0.0027) * 26 + Math.sin((z + x * 0.42) * 0.0048) * 12;
+    const crossHills = Math.sin(x * 0.008) * 12 + Math.sin((x + z) * 0.0055) * 7;
+    const foothillRidges = Math.sin(z * 0.0105 + x * 0.007) * 5.5;
+    const passOne = 50 * Math.exp(-Math.pow((z - 470) / 180, 2));
+    const passTwo = 72 * Math.exp(-Math.pow((z - 1050) / 210, 2));
+    const passThree = 58 * Math.exp(-Math.pow((z - 1590) / 190, 2));
+    const valleyOne = -22 * Math.exp(-Math.pow((z - 790) / 125, 2));
+    const valleyTwo = -18 * Math.exp(-Math.pow((z - 1370) / 150, 2));
+    // Fine undulations keep the ground from reading as a smooth mathematical wave.
+    const detail = Math.sin(x * 0.022 + z * 0.017) * 1.35 + Math.cos(x * 0.019 - z * 0.014) * 1.1;
+    return rolling + crossHills + foothillRidges + passOne + passTwo + passThree + valleyOne + valleyTwo + detail;
   }
 
   private buildGround() {
-    const width = 1400, depth = 2500, sx = 260, sz = 520;
+    const width = 1600, depth = 2500, sx = 320, sz = 650;
     const positions: number[] = [], colors: number[] = [], indices: number[] = [];
     const grassA = new THREE.Color(0x6f9d49), grassB = new THREE.Color(0x89ad58), dryEarth = new THREE.Color(0xb69a68), stone = new THREE.Color(0x8b8b78);
     for (let iz = 0; iz <= sz; iz++) {
@@ -60,8 +66,14 @@ export class World {
         const height = this.getGroundHeight(x, z);
         positions.push(x, height - 0.08, z);
         const patch = Math.sin(x * 0.027 + z * 0.013) * Math.cos(z * 0.021 - x * 0.009);
-        const slope = Math.abs(Math.cos(z * 0.0034) * 0.075 + Math.cos(z * 0.0085 + x * 0.006) * 0.075);
-        const tint = patch > 0.56 ? dryEarth : slope > 0.105 ? stone : (patch < -0.3 ? grassA : grassB);
+        const slopeX = this.getGroundHeight(x + 3, z) - this.getGroundHeight(x - 3, z);
+        const slopeZ = this.getGroundHeight(x, z + 3) - this.getGroundHeight(x, z - 3);
+        const slope = Math.hypot(slopeX, slopeZ) / 6;
+        const tint = slope > 0.62 || height > 92
+          ? stone
+          : patch > 0.58
+            ? dryEarth
+            : (patch < -0.28 ? grassA : grassB);
         colors.push(tint.r, tint.g, tint.b);
       }
     }
@@ -89,11 +101,12 @@ export class World {
       const z = i * 34;
       // Alternating tighter bends create linked left/right corners instead of
       // one gentle sine-wave road.
-      const x = Math.sin(i * 0.39) * 49 + Math.sin(i * 0.17) * 27
-        + Math.sin(i * 0.73) * 9 + Math.sin(i * 0.095) * 18;
-      // Keep the road centerline on the same height function as the terrain.
-      // Extra elevation added only to the road makes it visibly float above hills.
-      const roadElevation = this.getGroundHeight(x, z) + 0.2;
+      const x = Math.sin(i * 0.39) * 52 + Math.sin(i * 0.17) * 30
+        + Math.sin(i * 0.73) * 14 + Math.sin(i * 0.095) * 20
+        + Math.sin(i * 1.07) * 7;
+      // The road follows the terrain exactly, so climbs and drops are part of the
+      // actual route rather than a floating mesh laid over a flat world.
+      const roadElevation = this.getGroundHeight(x, z) + 0.16;
       pts.push(new THREE.Vector3(x, roadElevation, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
@@ -106,7 +119,7 @@ export class World {
       curve.getPointAt(t, p); curve.getTangentAt(t, tangent);
       side.crossVectors(up, tangent).normalize();
       // Subtle changing cross-slope gives the road camber and slanted sections.
-      const bank = Math.sin(t * Math.PI * 18) * 0.055 + Math.sin(t * Math.PI * 6) * 0.035;
+      const bank = Math.sin(t * Math.PI * 18) * 0.085 + Math.sin(t * Math.PI * 6) * 0.045;
       positions.push(p.x - side.x * ROAD_HALF_WIDTH, p.y - side.y * ROAD_HALF_WIDTH - bank * ROAD_HALF_WIDTH, p.z - side.z * ROAD_HALF_WIDTH);
       positions.push(p.x + side.x * ROAD_HALF_WIDTH, p.y + side.y * ROAD_HALF_WIDTH + bank * ROAD_HALF_WIDTH, p.z + side.z * ROAD_HALF_WIDTH);
       uvs.push(0, t * 105, 1, t * 105);
@@ -365,6 +378,57 @@ export class World {
       rock.castShadow = true;
       this.scene.add(rock);
       if (rock.scale.x > 0.9) this.addObstacle(x, z, 1.2, 1.2);
+    }
+  }
+
+
+  /** A winding mountain stream adds a strong visual landmark beside the road. */
+  private buildWaterFeatures() {
+    const points: THREE.Vector3[] = [];
+    const count = 96;
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const roadPoint = this.roadCurve.getPointAt(t);
+      const tangent = this.roadCurve.getTangentAt(t);
+      const side = new THREE.Vector3(tangent.z, 0, -tangent.x).normalize();
+      const distance = 58 + Math.sin(t * Math.PI * 5.5) * 13 + Math.sin(t * Math.PI * 13) * 5;
+      const x = roadPoint.x + side.x * distance;
+      const z = roadPoint.z + side.z * distance;
+      points.push(new THREE.Vector3(x, this.getGroundHeight(x, z) - 0.85, z));
+    }
+    const streamCurve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.45);
+    const stream = new THREE.Mesh(
+      new THREE.TubeGeometry(streamCurve, 1100, 2.15, 9, false),
+      new THREE.MeshStandardMaterial({
+        color: 0x36b9d1,
+        roughness: 0.2,
+        metalness: 0.08,
+        emissive: 0x06313b,
+        emissiveIntensity: 0.12,
+      })
+    );
+    stream.receiveShadow = true;
+    this.scene.add(stream);
+
+    // Pale gravel bars and boulders break up the banks so the stream feels natural.
+    const bankRock = new THREE.MeshStandardMaterial({ color: 0x9b9b88, roughness: 1, flatShading: true });
+    for (let i = 0; i < 54; i++) {
+      const t = (i + 0.5) / 54;
+      const p = streamCurve.getPointAt(t);
+      const tangent = streamCurve.getTangentAt(t);
+      const side = i % 2 === 0 ? -1 : 1;
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.7 + (i % 4) * 0.22, 0),
+        bankRock
+      );
+      rock.position.set(
+        p.x + tangent.z * side * (2.5 + (i % 3) * 0.7),
+        this.getGroundHeight(p.x, p.z) + 0.25,
+        p.z - tangent.x * side * (2.5 + (i % 3) * 0.7)
+      );
+      rock.scale.set(1.2, 0.75, 1.05);
+      rock.castShadow = true;
+      this.scene.add(rock);
     }
   }
 
